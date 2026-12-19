@@ -1,0 +1,60 @@
+# Dependencies (matches root, client/node_modules, and server/node_modules)
+node_modules/
+.pnp
+.pnp.js
+
+# Environment variables (NEVER commit secrets or API keys)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+
+# Production builds & caches (Vite, Create React App, Next.js, TypeScript)
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Runtime & process data
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Testing & coverage
+coverage/
+.nyc_output/
+
+# Local uploads & temporary media (e.g., Multer, user uploads)
+uploads/
+temp/
+tmp/
+
+# OS-generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# IDEs & Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

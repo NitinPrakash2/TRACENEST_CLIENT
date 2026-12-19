@@ -1,0 +1,53 @@
+@reference "tailwindcss";
+
+.login-page {
+  @apply relative flex min-h-screen items-center justify-center overflow-hidden bg-neutral-50/70 px-5 py-12 font-sans text-neutral-900;
+}
+.login-glow {
+  @apply pointer-events-none absolute left-1/2 top-0 h-[420px] w-[650px] -translate-x-1/2 rounded-full bg-violet-100/70 blur-[110px];
+}
+.login-card {
+  @apply relative w-full max-w-md rounded-2xl border border-neutral-200/80 bg-white p-8 shadow-xl shadow-neutral-200/50 sm:p-10;
+}
+.login-logo {
+  @apply mb-7 inline-flex items-center gap-2.5;
+}
+.login-logo-icon {
+  @apply flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600 text-white;
+}
+.login-title {
+  @apply text-2xl font-bold tracking-tight text-neutral-950;
+}
+.login-subtitle {
+  @apply mt-2 text-sm text-neutral-500;
+}
+.login-error {
+  @apply mt-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700;
+}
+.login-form {
+  @apply mt-7 space-y-5;
+}
+.login-label {
+  @apply mb-1.5 block text-xs font-semibold text-neutral-700;
+}
+.login-input-wrap {
+  @apply relative;
+}
+.login-input-icon {
+  @apply pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400;
+}
+.login-input {
+  @apply w-full rounded-xl border border-neutral-200 bg-white py-3 pl-10 pr-10 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-violet-500 focus:ring-4 focus:ring-violet-100;
+}
+.login-eye-btn {
+  @apply absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 transition hover:text-neutral-700;
+}
+.login-submit {
+  @apply flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-200 transition hover:-translate-y-0.5 hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60;
+}
+.login-footer {
+  @apply mt-7 text-center text-sm text-neutral-500;
+}
+.login-link {
+  @apply font-semibold text-violet-600 transition hover:text-violet-700 hover:underline;
+}
