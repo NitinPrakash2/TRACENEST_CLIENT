@@ -27,7 +27,7 @@ export default function LoginPage() {
     const data = await apiRequest('/api/auth/me');
     localStorage.setItem('user', JSON.stringify(data.user));
 
-    navigate('/repositories');
+    navigate('/dashboard');
   } catch (err) {
     setError(err.message);
   } finally {

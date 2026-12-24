@@ -29,7 +29,7 @@ export default function RegisterPage() {
         localStorage.setItem('refreshToken', data.tokens.refreshToken);
       }
       localStorage.setItem('user', JSON.stringify(data.user));
-      navigate('/repositories');
+      navigate('/dashboard');
     } catch (err) {
       setError(err.message);
     } finally {

@@ -1,0 +1,381 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
+import {
+  Activity,
+  Bug,
+  Check,
+  ChevronDown,
+  Code2,
+  Database,
+  FolderGit2,
+  GitPullRequest,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Network,
+  Plus,
+  Settings,
+  Sparkles,
+  TestTube2,
+  Webhook,
+  X,
+  Zap,
+} from 'lucide-react';
+import { apiRequest, clearSession, getStoredUser } from '../lib/api';
+import FloatingAiChat from './FloatingAiChat';
+import '../styles/app-shell.css';
+
+export default function AppShell() {
+  const { repoId } = useParams();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
+  const [repos, setRepos] = useState([]);
+  const [ghStatus, setGhStatus] = useState({ connected: null, username: null });
+  const [activeRepoId, setActiveRepoId] = useState(
+    repoId || localStorage.getItem('activeRepoId') || ''
+  );
+  const user = getStoredUser();
+
+  async function syncWorkspaceState() {
+    try {
+      const [list, gh] = await Promise.all([
+        apiRequest('/api/repositories', { cache: 'no-store' }),
+        apiRequest('/api/github/status', { cache: 'no-store' }).catch(() => ({
+          connected: false,
+          account: null,
+        })),
+      ]);
+      const items = Array.isArray(list) ? list : [];
+      setRepos(items);
+      setGhStatus({
+        connected: Boolean(gh?.connected),
+        username: gh?.account?.github_username || null,
+      });
+
+      if (repoId) {
+        setActiveRepoId(repoId);
+        localStorage.setItem('activeRepoId', repoId);
+      } else if (!activeRepoId && items.length > 0) {
+        setActiveRepoId(items[0].id);
+        localStorage.setItem('activeRepoId', items[0].id);
+      }
+    } catch {
+      setRepos([]);
+    }
+  }
+
+  useEffect(() => {
+    syncWorkspaceState();
+  }, [repoId]);
+
+  useEffect(() => {
+    function handleExternalSync() {
+      syncWorkspaceState();
+    }
+    window.addEventListener('tracenest:state-changed', handleExternalSync);
+    window.addEventListener('focus', handleExternalSync);
+    return () => {
+      window.removeEventListener('tracenest:state-changed', handleExternalSync);
+      window.removeEventListener('focus', handleExternalSync);
+    };
+  }, [repoId]);
+
+  // Close custom dropdown on outside click
+  useEffect(() => {
+    function handleOutside(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const currentRepo = repos.find((r) => r.id === activeRepoId) || repos[0] || null;
+  const base = activeRepoId ? `/repos/${activeRepoId}` : '';
+
+  const navGroups = activeRepoId
+    ? [
+        {
+          heading: 'Overview',
+          items: [
+            { to: base, label: 'Dashboard', icon: LayoutDashboard, end: true },
+            { to: `${base}/jobs`, label: 'Analysis Jobs', icon: Activity },
+          ],
+        },
+        {
+          heading: 'Intelligence',
+          items: [
+            { to: `${base}/codebase`, label: 'Codebase Explorer', icon: Code2 },
+            { to: `${base}/graph`, label: 'Dependency Graph', icon: Network },
+            { to: `${base}/apis`, label: 'API Intelligence', icon: Webhook },
+            { to: `${base}/database`, label: 'Database Map', icon: Database },
+          ],
+        },
+        {
+          heading: 'Impact & AI',
+          items: [
+            { to: `${base}/impact`, label: 'Impact Analysis', icon: Zap },
+            { to: `${base}/prs`, label: 'Pull Requests', icon: GitPullRequest },
+            { to: `${base}/bugs`, label: 'Bug Investigator', icon: Bug },
+            { to: `${base}/tests`, label: 'Test Suggestions', icon: TestTube2 },
+          ],
+        },
+      ]
+    : [];
+
+  function selectRepo(nextId) {
+    setActiveRepoId(nextId);
+    localStorage.setItem('activeRepoId', nextId);
+    setDropdownOpen(false);
+    setSidebarOpen(false);
+    navigate(`/repos/${nextId}`);
+  }
+
+  function handleLogout() {
+    clearSession();
+    navigate('/login');
+  }
+
+  return (
+    <div className="shell-root">
+      {sidebarOpen && (
+        <div className="shell-backdrop" onClick={() => setSidebarOpen(false)} />
+      )}
+
+      <aside
+        className={`shell-sidebar ${
+          sidebarOpen ? 'shell-sidebar-open' : 'shell-sidebar-closed'
+        }`}
+      >
+        <div className="shell-brand">
+          <Link to="/repositories" className="shell-brand-link">
+            <div className="shell-brand-icon">
+              <Network size={18} strokeWidth={2.2} />
+            </div>
+            <span className="text-lg font-bold tracking-tight text-neutral-950">
+              TraceNest
+            </span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="cursor-pointer rounded-lg p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 lg:hidden"
+            aria-label="Close sidebar"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Custom UI-Synced Repo Switcher Dropdown */}
+        <div className="shell-repo-switcher relative" ref={dropdownRef}>
+          {repos.length > 0 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setDropdownOpen((o) => !o)}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50/80 px-3 py-2.5 text-left transition hover:border-violet-300 hover:bg-white focus:border-violet-500 focus:outline-none focus:ring-4 focus:ring-violet-100"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
+                    <FolderGit2 size={13} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-neutral-900">
+                      {currentRepo?.full_name || 'Select repository'}
+                    </p>
+                    <p className="text-[10px] text-neutral-400">
+                      {ghStatus.connected === false
+                        ? 'Cached · GitHub offline'
+                        : currentRepo?.default_branch || 'main'}
+                    </p>
+                  </div>
+                </div>
+                <ChevronDown
+                  size={14}
+                  className={`shrink-0 text-neutral-400 transition-transform ${
+                    dropdownOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {dropdownOpen && (
+                <div className="absolute inset-x-3 top-[calc(100%-4px)] z-50 overflow-hidden rounded-2xl border border-neutral-200 bg-white p-1.5 shadow-xl shadow-neutral-200/70">
+                  <p className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                    Imported Repositories
+                  </p>
+                  <div className="max-h-52 space-y-0.5 overflow-y-auto">
+                    {repos.map((r) => {
+                      const isActive = r.id === activeRepoId;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => selectRepo(r.id)}
+                          className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition ${
+                            isActive
+                              ? 'bg-violet-50 font-semibold text-violet-700'
+                              : 'text-neutral-700 hover:bg-neutral-50'
+                          }`}
+                        >
+                          <span className="truncate">{r.full_name}</span>
+                          {isActive && <Check size={13} className="shrink-0 text-violet-600" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="mt-1 border-t border-neutral-100 pt-1">
+                    <Link
+                      to="/repositories"
+                      onClick={() => setDropdownOpen(false)}
+                      className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-violet-600 transition hover:bg-violet-50"
+                    >
+                      <Plus size={13} /> Manage / Import Repo
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <Link
+              to="/repositories"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-violet-300 bg-violet-50/70 px-3 py-2 text-xs font-semibold text-violet-700 transition hover:bg-violet-100"
+            >
+              <Sparkles size={13} /> Import Repository
+            </Link>
+          )}
+        </div>
+
+        <nav className="shell-nav">
+          {navGroups.map((group) => (
+            <div key={group.heading} className="shell-nav-group">
+              <p className="shell-nav-heading">{group.heading}</p>
+              {group.items.map(({ to, label, icon: Icon, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  onClick={() => setSidebarOpen(false)}
+                  className={({ isActive }) =>
+                    `shell-nav-item ${isActive ? 'shell-nav-item-active' : ''}`
+                  }
+                >
+                  <Icon size={15} />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="shell-footer">
+          <NavLink
+            to="/repositories"
+            onClick={() => setSidebarOpen(false)}
+            className={({ isActive }) =>
+              `shell-nav-item ${isActive ? 'shell-nav-item-active' : ''}`
+            }
+          >
+            <FolderGit2 size={15} />
+            <span>Repositories</span>
+          </NavLink>
+          <NavLink
+            to="/settings"
+            onClick={() => setSidebarOpen(false)}
+            className={({ isActive }) =>
+              `shell-nav-item justify-between ${isActive ? 'shell-nav-item-active' : ''}`
+            }
+          >
+            <span className="flex items-center gap-2.5">
+              <Settings size={15} />
+              <span>GitHub &amp; Settings</span>
+            </span>
+            {ghStatus.connected !== null && (
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  ghStatus.connected ? 'bg-emerald-500' : 'bg-neutral-300'
+                }`}
+                title={
+                  ghStatus.connected
+                    ? `Connected as @${ghStatus.username}`
+                    : 'GitHub disconnected'
+                }
+              />
+            )}
+          </NavLink>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="shell-nav-item w-full cursor-pointer text-red-600 hover:bg-red-50 hover:text-red-700"
+          >
+            <LogOut size={15} />
+            <span>Log out</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="shell-main">
+        <header className="shell-topbar">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="shell-icon-btn lg:hidden"
+              aria-label="Open sidebar"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="flex min-w-0 items-center gap-2.5 truncate text-xs text-neutral-500">
+              <span className="truncate font-semibold text-neutral-900">
+                {currentRepo ? currentRepo.full_name : 'Workspace'}
+              </span>
+              {ghStatus.connected === false && (
+                <Link
+                  to="/settings"
+                  className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 transition hover:bg-amber-100 sm:inline-flex"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                  GitHub Disconnected
+                </Link>
+              )}
+              {ghStatus.connected === true && (
+                <span className="hidden items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 sm:inline-flex">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  @{ghStatus.username}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {user && (
+              <Link
+                to="/settings"
+                className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition hover:bg-neutral-50"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-100 text-[11px] font-bold text-violet-700">
+                  {(user.display_name || user.email || 'U').charAt(0).toUpperCase()}
+                </span>
+                <span className="hidden max-w-[140px] truncate sm:inline">
+                  {user.display_name || user.email}
+                </span>
+              </Link>
+            )}
+          </div>
+        </header>
+
+        <main className="shell-content">
+          <Outlet context={{ activeRepoId, currentRepo, repos, ghStatus }} />
+        </main>
+      </div>
+
+      {/* Global Floating AI Chat Widget */}
+      <FloatingAiChat
+        repoId={activeRepoId}
+        repoName={currentRepo?.full_name || ''}
+      />
+    </div>
+  );
+}
