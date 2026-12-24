@@ -2,10 +2,12 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppShell from './components/AppShell';
 import Toaster from './components/Toaster';
+import AlertDialogHost from './components/AlertDialogHost';
 
 import LandingPage from './pages/landing';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import LegalPage from './pages/LegalPage';
 import RepositoriesPage from './pages/RepositoriesPage';
 import SettingsPage from './pages/SettingsPage';
 import DashboardPage from './pages/DashboardPage';
@@ -23,11 +25,15 @@ export default function App() {
   return (
     <BrowserRouter>
       <Toaster />
+      <AlertDialogHost />
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<Navigate to="/login?reset=1" replace />} />
+        <Route path="/terms" element={<LegalPage type="terms" />} />
+        <Route path="/privacy" element={<LegalPage type="privacy" />} />
 
         {/* Protected Workspace Routes */}
         <Route

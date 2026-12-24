@@ -1,4 +1,4 @@
-import { AlertCircle, Inbox, Loader2 } from 'lucide-react';
+import { AlertCircle, Inbox } from 'lucide-react';
 
 const RISK_STYLES = {
   low: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -66,9 +66,51 @@ export function MethodBadge({ method = 'GET' }) {
 
 export function LoadingState({ label = 'Loading...' }) {
   return (
-    <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 text-sm text-neutral-500">
-      <Loader2 size={22} className="animate-spin text-violet-600" />
-      <span>{label}</span>
+    <div className="ios-page-enter space-y-5" aria-busy="true" aria-label={label}>
+      {/* Header Skeleton */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200/70 bg-white p-5">
+        <div className="space-y-2">
+          <div className="tn-skeleton h-5 w-48 rounded-lg" />
+          <div className="tn-skeleton h-3 w-72 max-w-[65vw] rounded-md" />
+        </div>
+        <div className="flex gap-2">
+          <div className="tn-skeleton h-9 w-24 rounded-xl" />
+          <div className="tn-skeleton h-9 w-28 rounded-xl" />
+        </div>
+      </div>
+
+      {/* KPI Row Skeleton */}
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="space-y-2.5 rounded-2xl border border-neutral-200/70 bg-white p-4">
+            <div className="flex items-center justify-between">
+              <div className="tn-skeleton h-3 w-20 rounded" />
+              <div className="tn-skeleton h-4 w-4 rounded" />
+            </div>
+            <div className="tn-skeleton h-6 w-16 rounded-md" />
+            <div className="tn-skeleton h-2.5 w-28 rounded" />
+          </div>
+        ))}
+      </div>
+
+      {/* Main Content Panels Skeleton */}
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-3 rounded-2xl border border-neutral-200/70 bg-white p-5">
+          <div className="tn-skeleton h-4 w-40 rounded-md" />
+          <div className="tn-skeleton h-56 w-full rounded-xl" />
+          <div className="flex gap-2">
+            <div className="tn-skeleton h-3 w-20 rounded" />
+            <div className="tn-skeleton h-3 w-24 rounded" />
+            <div className="tn-skeleton h-3 w-16 rounded" />
+          </div>
+        </div>
+        <div className="space-y-3 rounded-2xl border border-neutral-200/70 bg-white p-5">
+          <div className="tn-skeleton h-4 w-32 rounded-md" />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="tn-skeleton h-10 w-full rounded-xl" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -109,10 +151,10 @@ export function EmptyState({ title = 'No data yet', description = '', action = n
 
 export function PageHeader({ title, subtitle, actions }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200/80 bg-white p-6">
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-200/80 bg-white p-5">
       <div className="min-w-0">
-        <h1 className="truncate text-2xl font-bold tracking-tight text-neutral-950">{title}</h1>
-        {subtitle && <p className="mt-1 text-xs text-neutral-500">{subtitle}</p>}
+        <h1 className="truncate text-lg font-bold tracking-tight text-neutral-950">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-[11px] text-neutral-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>

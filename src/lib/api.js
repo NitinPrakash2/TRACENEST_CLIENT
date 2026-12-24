@@ -2,8 +2,8 @@ import { toast } from './toast';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-// Fast in-memory GET cache (30s) + in-flight request deduplication for instant page switches
-const GET_CACHE_TTL_MS = 30 * 1000;
+// Fast in-memory GET cache (2 min) + in-flight request deduplication for instant page switches
+const GET_CACHE_TTL_MS = 120 * 1000;
 const getCache = new Map();
 const inFlightGets = new Map();
 

@@ -12,6 +12,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { confirmDialog } from '../lib/dialog';
+import { LoadingState } from '../components/ui';
+import TechBadge from '../components/TechBadge';
 import '../styles/dashboard.css';
 
 export default function DashboardPage() {
@@ -70,11 +73,13 @@ export default function DashboardPage() {
 
   async function handleDeleteRepo() {
     const name = dashboard?.repository?.fullName || 'this repository';
-    if (
-      !window.confirm(
-        `Delete ${name} and clear ALL its analysis data, APIs, DB models, graphs, and chats from Supabase?`
-      )
-    ) {
+    const ok = await confirmDialog({
+      title: `Delete ${name}?`,
+      message: 'This will clear ALL analysis data, APIs, DB models, dependency graphs, and chats from Supabase.',
+      confirmText: 'Delete Repo',
+      variant: 'danger',
+    });
+    if (!ok) {
       return;
     }
     setDeleting(true);
@@ -95,12 +100,7 @@ export default function DashboardPage() {
   }
 
   if (loading) {
-    return (
-      <div className="dash-center">
-        <Loader2 size={18} className="mr-2 animate-spin text-violet-600" />
-        Loading dashboard...
-      </div>
-    );
+    return <LoadingState label="Loading dashboard..." />;
   }
 
   if (error) {
@@ -122,22 +122,36 @@ export default function DashboardPage() {
       <div className="dash-container">
         {/* Header */}
         <header className="dash-header">
-          <div>
+          <div className="min-w-0">
             <h1 className="dash-title">{repository.fullName}</h1>
-            <div className="dash-subtitle">
-              <span>Branch: {repository.defaultBranch}</span>
-              <span>•</span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-neutral-500">
+              <span>Branch: <strong className="font-mono text-neutral-700">{repository.defaultBranch}</strong></span>
+              <span className="text-neutral-300">•</span>
               <span>
                 {latestAnalysisJob
                   ? `Status: ${latestAnalysisJob.status}`
                   : 'Not analyzed yet'}
               </span>
-              {(repository.frameworks || []).map((fw) => (
-                <span key={fw} className="dash-badge">
-                  {fw}
-                </span>
-              ))}
+              {metrics.latestTestSummary && (
+                <>
+                  <span className="text-neutral-300">•</span>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/repos/${repository.id}/tests`)}
+                    className="cursor-pointer font-semibold text-emerald-700 hover:underline"
+                  >
+                    Tests: {metrics.latestTestSummary.passed}/{metrics.latestTestSummary.total} passed ({metrics.latestTestSummary.successRate}%)
+                  </button>
+                </>
+              )}
             </div>
+            {(repository.frameworks || []).length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {(repository.frameworks || []).map((fw) => (
+                  <TechBadge key={fw} name={fw} />
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -145,26 +159,36 @@ export default function DashboardPage() {
               type="button"
               disabled={analyzing || deleting}
               onClick={handleReAnalyze}
-              className="dash-analyze-btn"
+              className="tn-btn-forest group inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <RefreshCw size={15} className={analyzing ? 'animate-spin' : ''} />
+              <RefreshCw
+                size={13}
+                strokeWidth={2.2}
+                className={`transition-transform duration-500 ${
+                  analyzing ? 'animate-spin' : 'group-hover:rotate-180'
+                }`}
+              />
               {analyzing ? 'Queuing...' : 'Re-analyze Repo'}
             </button>
             <button
               type="button"
               disabled={deleting || analyzing}
               onClick={handleDeleteRepo}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+              className="group inline-flex cursor-pointer items-center gap-2 rounded-xl border border-red-200/90 bg-white px-4 py-2 text-xs font-semibold text-red-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-red-300 hover:bg-red-600 hover:text-white hover:shadow-md hover:shadow-red-200/70 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {deleting ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
+              {deleting ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Trash2 size={13} strokeWidth={2.1} className="transition-transform duration-200 group-hover:scale-110" />
+              )}
               {deleting ? 'Deleting...' : 'Delete Repo'}
             </button>
           </div>
         </header>
 
-        {/* KPI Cards */}
+        {/* KPI Cards (Clickable & Live Synced) */}
         <section className="dash-kpi-grid">
-          <div className="dash-kpi-card">
+          <div onClick={() => navigate(`/repos/${repository.id}/apis`)} className="dash-kpi-card cursor-pointer transition hover:border-violet-300">
             <div className="dash-kpi-label">
               <span>API Endpoints</span>
               <Code2 size={16} className="text-violet-600" />
@@ -175,18 +199,18 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="dash-kpi-card">
+          <div onClick={() => navigate(`/repos/${repository.id}/database`)} className="dash-kpi-card cursor-pointer transition hover:border-violet-300">
             <div className="dash-kpi-label">
               <span>Database Models</span>
               <Database size={16} className="text-blue-600" />
             </div>
             <p className="dash-kpi-value">{metrics.dbModels}</p>
             <p className="dash-kpi-meta">
-              {metrics.dbRelationships} relationships
+              {metrics.dbRelationships} verified relationships{metrics.dbArrayRefs ? ` (${metrics.dbArrayRefs} array)` : ''}
             </p>
           </div>
 
-          <div className="dash-kpi-card">
+          <div onClick={() => navigate(`/repos/${repository.id}/codebase`)} className="dash-kpi-card cursor-pointer transition hover:border-violet-300">
             <div className="dash-kpi-label">
               <span>Files Analyzed</span>
               <FileCode2 size={16} className="text-cyan-600" />
@@ -197,7 +221,7 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="dash-kpi-card">
+          <div onClick={() => navigate(`/repos/${repository.id}/impact`)} className="dash-kpi-card cursor-pointer transition hover:border-violet-300">
             <div className="dash-kpi-label">
               <span>Health Score</span>
               <ShieldCheck size={16} className="text-emerald-600" />
@@ -272,17 +296,30 @@ export default function DashboardPage() {
               <p className="text-xs text-neutral-400">No activity recorded yet.</p>
             ) : (
               <div className="space-y-2.5">
-                {history.slice(0, 8).map((item) => (
-                  <div key={`${item.type}-${item.id}`} className="dash-list-row">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Clock size={13} className="shrink-0 text-violet-500" />
-                      <span className="truncate text-neutral-700">{item.title}</span>
+                {history.slice(0, 8).map((item) => {
+                  const destMap = {
+                    analysis_job: `/repos/${repository.id}/jobs`,
+                    impact_report: `/repos/${repository.id}/impact`,
+                    pr_analysis: `/repos/${repository.id}/prs`,
+                    bug_investigation: `/repos/${repository.id}/bugs`,
+                  };
+                  const targetUrl = destMap[item.type] || null;
+                  return (
+                    <div
+                      key={`${item.type}-${item.id}`}
+                      onClick={() => targetUrl && navigate(targetUrl)}
+                      className={`dash-list-row ${targetUrl ? 'cursor-pointer transition hover:border-violet-200 hover:bg-violet-50/50' : ''}`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Clock size={13} className="shrink-0 text-violet-500" />
+                        <span className="truncate text-neutral-700">{item.title}</span>
+                      </div>
+                      <span className="shrink-0 text-[10px] text-neutral-400">
+                        {new Date(item.createdAt).toLocaleDateString()}
+                      </span>
                     </div>
-                    <span className="shrink-0 text-[10px] text-neutral-400">
-                      {new Date(item.createdAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

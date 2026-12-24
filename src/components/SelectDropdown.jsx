@@ -71,7 +71,7 @@ export default function SelectDropdown({
       {open && (
         <div
           role="listbox"
-          className={`absolute top-full z-40 mt-1.5 min-w-[168px] max-h-64 overflow-y-auto rounded-2xl border border-neutral-200/90 bg-white p-1.5 shadow-xl shadow-neutral-200/70 backdrop-blur ${
+          className={`ios-popover absolute top-full z-40 mt-1.5 min-w-[168px] max-h-64 overflow-y-auto rounded-2xl border border-neutral-200/90 bg-white p-1.5 shadow-xl shadow-neutral-200/70 backdrop-blur ${
             menuAlign === 'left' ? 'left-0' : 'right-0'
           }`}
         >

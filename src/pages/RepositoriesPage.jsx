@@ -10,6 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { confirmDialog } from '../lib/dialog';
 import { EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/ui';
 
 export default function RepositoriesPage() {
@@ -74,7 +75,13 @@ export default function RepositoriesPage() {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm('Delete this repository and all its analysis data?')) return;
+    const ok = await confirmDialog({
+      title: 'Delete Repository?',
+      message: 'This repository and all of its indexed analysis data will be permanently removed.',
+      confirmText: 'Delete',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await apiRequest(`/api/repositories/${id}`, { method: 'DELETE' });
       setRepos((prev) => prev.filter((r) => r.id !== id));

@@ -358,7 +358,7 @@ export default function ImpactPage() {
           <button
             type="submit"
             disabled={running}
-            className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-violet-200 transition hover:bg-violet-700 disabled:opacity-60"
+            className="tn-btn-iris inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold transition disabled:opacity-60"
           >
             {running ? <Loader2 size={15} className="animate-spin" /> : <Zap size={15} />}
             {running ? 'Analyzing...' : 'Analyze Impact'}

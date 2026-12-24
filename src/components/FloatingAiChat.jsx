@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { confirmDialog } from '../lib/dialog';
 import MarkdownMessage from './MarkdownMessage';
 
 const QUICK_PROMPTS = [
@@ -133,7 +134,13 @@ export default function FloatingAiChat({ repoId, repoName }) {
 
   async function handleClearChat() {
     if (!repoId || clearing) return;
-    if (!window.confirm('Clear all chat history for this repository from the database?')) return;
+    const ok = await confirmDialog({
+      title: 'Clear Chat History?',
+      message: 'This will permanently delete all AI chat messages for this repository from the database.',
+      confirmText: 'Clear Chat',
+      variant: 'danger',
+    });
+    if (!ok) return;
     setClearing(true);
     setError('');
     try {
@@ -279,9 +286,10 @@ export default function FloatingAiChat({ repoId, repoName }) {
               </p>
             </div>
           ) : loading ? (
-            <div className="flex h-full items-center justify-center gap-2 text-xs text-neutral-400">
-              <Loader2 size={16} className="animate-spin text-violet-600" />
-              Loading chat...
+            <div className="space-y-3 p-2">
+              <div className="ml-auto tn-skeleton h-9 w-3/4 rounded-2xl rounded-br-sm" />
+              <div className="tn-skeleton h-16 w-5/6 rounded-2xl rounded-bl-sm" />
+              <div className="ml-auto tn-skeleton h-8 w-2/3 rounded-2xl rounded-br-sm" />
             </div>
           ) : messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center py-6 text-center">

@@ -306,7 +306,7 @@ export default function PullRequestsPage() {
                     type="button"
                     disabled={analyzingPr === pr.number}
                     onClick={() => handleAnalyzePr(pr.number)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
+                    className="tn-btn-storm inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60"
                   >
                     {analyzingPr === pr.number ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />}
                     {analyzingPr === pr.number ? 'Analyzing...' : 'Analyze'}

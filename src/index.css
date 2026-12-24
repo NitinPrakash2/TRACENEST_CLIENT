@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+:root {
+  --ios-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ios-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -7,4 +12,176 @@ html {
 body {
   margin: 0;
   font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+/* Global tactile iOS button press feedback */
+button:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+button {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: var(--ios-ease);
+}
+
+/* Global iOS page enter animation (route transitions) */
+@keyframes iosPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ios-page-enter {
+  animation: iosPageEnter 340ms var(--ios-ease) both;
+}
+
+/* Global iOS spring popover (dropdowns, menus, floating cards) */
+@keyframes iosPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ios-popover {
+  transform-origin: top center;
+  animation: iosPopoverIn 220ms var(--ios-spring) both;
+}
+
+/* Fluid iOS collapse / expand accordion (zero JS height calculation) */
+.ios-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 340ms var(--ios-ease), opacity 260ms var(--ios-ease);
+}
+
+.ios-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.ios-collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ios-collapse-content {
+  transform-origin: top center;
+  transform: translateY(-8px) scale(0.985);
+  transition: transform 340ms var(--ios-ease);
+}
+
+.ios-collapse[data-open="true"] .ios-collapse-content {
+  transform: translateY(0) scale(1);
+}
+
+/* Respect accessibility reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .ios-page-enter,
+  .ios-popover {
+    animation: none;
+  }
+  .ios-collapse,
+  .ios-collapse-content,
+  button {
+    transition: none;
+  }
+}
+
+/* TraceNest Semantic Luxury Button Palette */
+.tn-btn-iris {
+  background-color: #5145a8;
+  color: #ffffff;
+  box-shadow: 0 4px 14px -4px rgba(81, 69, 168, 0.38);
+}
+.tn-btn-iris:hover:not(:disabled) {
+  background-color: #43378f;
+}
+
+.tn-btn-forest {
+  background-color: #315c55;
+  color: #ffffff;
+  box-shadow: 0 4px 14px -4px rgba(49, 92, 85, 0.36);
+}
+.tn-btn-forest:hover:not(:disabled) {
+  background-color: #254a44;
+}
+
+.tn-btn-bronze {
+  background-color: #665044;
+  color: #ffffff;
+  box-shadow: 0 4px 14px -4px rgba(102, 80, 68, 0.34);
+}
+.tn-btn-bronze:hover:not(:disabled) {
+  background-color: #514035;
+}
+
+.tn-btn-storm {
+  background-color: #42566d;
+  color: #ffffff;
+  box-shadow: 0 4px 14px -4px rgba(66, 86, 109, 0.34);
+}
+.tn-btn-storm:hover:not(:disabled) {
+  background-color: #34465a;
+}
+
+.tn-btn-copper {
+  background-color: #795548;
+  color: #ffffff;
+  box-shadow: 0 4px 14px -4px rgba(121, 85, 72, 0.34);
+}
+.tn-btn-copper:hover:not(:disabled) {
+  background-color: #604337;
+}
+
+/* Global TraceNest Loading Animation (Logo Orbit + Shimmer Skeletons) */
+@keyframes tnShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.tn-skeleton {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e6eaf2 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: tnShimmer 1.35s ease-in-out infinite;
+}
+
+@keyframes tnOrbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tn-loader-ring {
+  animation: tnOrbitSpin 1.15s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
+
+@keyframes tnLogoBreath {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+.tn-loader-pulse {
+  animation: tnLogoBreath 1.6s ease-in-out infinite;
 }

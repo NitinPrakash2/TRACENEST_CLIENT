@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ExternalLink, Github, KeyRound, Loader2, Trash2 } from 'lucide-react';
 import { apiRequest, clearSession } from '../lib/api';
+import { confirmDialog } from '../lib/dialog';
 import { ErrorBanner, LoadingState, PageHeader } from '../components/ui';
 
 export default function SettingsPage() {
@@ -111,7 +112,13 @@ export default function SettingsPage() {
   }
 
   async function handleDeleteAccount() {
-    if (!window.confirm('Permanently delete your TraceNest account and all repositories?')) {
+    const ok = await confirmDialog({
+      title: 'Delete Account Permanently?',
+      message: 'Your TraceNest account, GitHub connection, and all imported repositories will be permanently deleted.',
+      confirmText: 'Delete Account',
+      variant: 'danger',
+    });
+    if (!ok) {
       return;
     }
     try {
