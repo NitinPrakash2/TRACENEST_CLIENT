@@ -29,6 +29,31 @@ import '../styles/app-shell.css';
 
 const FloatingAiChat = lazy(() => import('./FloatingAiChat'));
 
+const ROUTE_CHUNK_PRELOADERS = [
+  { match: '/jobs', load: () => import('../pages/JobsPage') },
+  { match: '/codebase', load: () => import('../pages/CodebasePage') },
+  { match: '/graph', load: () => import('../pages/DependencyGraphPage') },
+  { match: '/apis', load: () => import('../pages/ApisPage') },
+  { match: '/database', load: () => import('../pages/DatabasePage') },
+  { match: '/impact', load: () => import('../pages/ImpactPage') },
+  { match: '/prs', load: () => import('../pages/PullRequestsPage') },
+  { match: '/bugs', load: () => import('../pages/BugsPage') },
+  { match: '/tests', load: () => import('../pages/TestsPage') },
+  { match: '/repositories', load: () => import('../pages/RepositoriesPage') },
+  { match: '/settings', load: () => import('../pages/SettingsPage') },
+  { match: '/dashboard', load: () => import('../pages/DashboardPage') },
+];
+
+const preloadedChunks = new Set();
+function prefetchRouteChunk(path = '') {
+  for (const entry of ROUTE_CHUNK_PRELOADERS) {
+    if (path.includes(entry.match) && !preloadedChunks.has(entry.match)) {
+      preloadedChunks.add(entry.match);
+      entry.load().catch(() => preloadedChunks.delete(entry.match));
+    }
+  }
+}
+
 export default function AppShell() {
   const { repoId } = useParams();
   const navigate = useNavigate();
@@ -41,6 +66,48 @@ export default function AppShell() {
     repoId || localStorage.getItem('activeRepoId') || ''
   );
   const { user, logout } = useAuth();
+
+  // Silently preload all lazy workspace page chunks during browser idle so tab switches are instant
+  useEffect(() => {
+    const warmAll = () => {
+      for (const entry of ROUTE_CHUNK_PRELOADERS) {
+        if (!preloadedChunks.has(entry.match)) {
+          preloadedChunks.add(entry.match);
+          entry.load().catch(() => preloadedChunks.delete(entry.match));
+        }
+      }
+    };
+    const id =
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(warmAll, { timeout: 2500 })
+        : setTimeout(warmAll, 1200);
+    return () => {
+      if (typeof window.cancelIdleCallback === 'function' && typeof window.requestIdleCallback === 'function') {
+        window.cancelIdleCallback(id);
+      } else {
+        clearTimeout(id);
+      }
+    };
+  }, []);
+
+  function prefetchTab(path) {
+    prefetchRouteChunk(path);
+    if (!activeRepoId) return;
+    // Warm API GET cache on hover so clicking opens immediately with zero wait
+    if (path.endsWith('/jobs')) {
+      apiRequest(`/api/repositories/${activeRepoId}/jobs`, { silent: true }).catch(() => {});
+    } else if (path.endsWith('/apis')) {
+      apiRequest(`/api/repositories/${activeRepoId}/apis/conflicts`, { silent: true }).catch(() => {});
+    } else if (path.endsWith('/database')) {
+      apiRequest(`/api/repositories/${activeRepoId}/database/diagram`, { silent: true }).catch(() => {});
+    } else if (path.endsWith('/codebase')) {
+      apiRequest(`/api/repositories/${activeRepoId}/codebase/tree`, { silent: true }).catch(() => {});
+    } else if (path.endsWith('/graph')) {
+      apiRequest(`/api/repositories/${activeRepoId}/codebase/dependency-graph`, { silent: true }).catch(() => {});
+    } else if (path === `/repos/${activeRepoId}` || path === '/dashboard') {
+      apiRequest(`/api/repositories/${activeRepoId}/dashboard`, { silent: true }).catch(() => {});
+    }
+  }
 
   async function syncWorkspaceState() {
     try {
@@ -259,6 +326,8 @@ export default function AppShell() {
                   key={to}
                   to={to}
                   end={end}
+                  onMouseEnter={() => prefetchTab(to)}
+                  onFocus={() => prefetchTab(to)}
                   onClick={() => setSidebarOpen(false)}
                   className={({ isActive }) =>
                     `shell-nav-item ${isActive ? 'shell-nav-item-active' : ''}`
