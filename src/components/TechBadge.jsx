@@ -71,9 +71,37 @@ function TechIcon({ name }) {
     );
   }
   if (key.includes('node')) {
-    return <Server size={12} className="text-emerald-700" />;
+    return (
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="1.9" strokeLinejoin="round">
+        <path d="M12 2.5 20.5 7.2v9.6L12 21.5 3.5 16.8V7.2L12 2.5Z" />
+        <path d="M9.5 14.5v-5l5 5v-5" strokeLinecap="round" />
+      </svg>
+    );
   }
-  if (key.includes('vue') || key.includes('svelte') || key.includes('angular')) {
+  if (key.includes('vite')) {
+    return (
+      <svg width="12" height="13" viewBox="0 0 24 24" fill="#6366f1">
+        <path d="M21 4.5 12.6 20c-.3.5-1 .5-1.2 0L3 4.5c-.3-.6.2-1.2.8-1.1L12 5l8.2-1.6c.6-.1 1.1.5.8 1.1Z" />
+      </svg>
+    );
+  }
+  if (key.includes('typescript')) {
+    return (
+      <span className="inline-flex h-[13px] w-[13px] items-center justify-center rounded-[3px] bg-blue-600 text-[7px] font-black text-white">
+        TS
+      </span>
+    );
+  }
+  if (key.includes('redis')) {
+    return <Database size={12} className="text-red-600" />;
+  }
+  if (key.includes('socket')) {
+    return <Server size={12} className="text-neutral-700" />;
+  }
+  if (key.includes('graphql')) {
+    return <Layers size={12} className="text-pink-600" />;
+  }
+  if (key.includes('vue') || key.includes('svelte') || key.includes('angular') || key.includes('nuxt')) {
     return <Layers size={12} className="text-emerald-600" />;
   }
   return <Code2 size={12} className="text-[#5145A8]" />;
@@ -82,10 +110,13 @@ function TechIcon({ name }) {
 const BADGE_STYLE = (name = '') => {
   const key = name.toLowerCase();
   if (key.includes('react')) return 'border-cyan-200/80 bg-cyan-50/70 text-cyan-800 hover:bg-cyan-50';
-  if (key.includes('tailwind')) return 'border-sky-200/80 bg-sky-50/70 text-sky-800 hover:bg-sky-50';
-  if (key.includes('mongoose') || key.includes('mongo') || key.includes('supabase')) return 'border-emerald-200/80 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50';
-  if (key.includes('express') || key.includes('next') || key.includes('prisma')) return 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100';
+  if (key.includes('tailwind') || key.includes('typescript')) return 'border-sky-200/80 bg-sky-50/70 text-sky-800 hover:bg-sky-50';
+  if (key.includes('node') || key.includes('mongoose') || key.includes('mongo') || key.includes('supabase')) return 'border-emerald-200/80 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50';
+  if (key.includes('express') || key.includes('next') || key.includes('prisma') || key.includes('socket')) return 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100';
+  if (key.includes('redis')) return 'border-red-200/80 bg-red-50/70 text-red-800 hover:bg-red-50';
   if (key.includes('firebase')) return 'border-amber-200/80 bg-amber-50/70 text-amber-800 hover:bg-amber-50';
+  if (key.includes('graphql')) return 'border-pink-200/80 bg-pink-50/70 text-pink-800 hover:bg-pink-50';
+  if (key.includes('vite')) return 'border-indigo-200/80 bg-indigo-50/70 text-indigo-800 hover:bg-indigo-50';
   return 'border-violet-200/80 bg-violet-50/70 text-[#5145A8] hover:bg-violet-50';
 };
 
