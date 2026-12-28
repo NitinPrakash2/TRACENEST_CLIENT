@@ -13,7 +13,7 @@ import {
   Mail,
   X,
 } from 'lucide-react';
-import { signInWithPopup } from 'firebase/auth';
+import { getRedirectResult, signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import { auth, githubProvider, googleProvider } from '../lib/firebase';
 import { apiRequest } from '../lib/api';
 import { toast } from '../lib/toast';
@@ -174,25 +174,53 @@ export default function LoginPage() {
     }
   }
 
+  async function finalizeFirebaseUser(user) {
+    const idToken = await user.getIdToken();
+    localStorage.setItem('idToken', idToken);
+
+    // Establish HttpOnly secure session cookie on server
+    await apiRequest('/api/auth/session', {
+      method: 'POST',
+      silent: true,
+      body: JSON.stringify({ idToken }),
+    }).catch(() => {});
+
+    const data = await apiRequest('/api/auth/me');
+    localStorage.setItem('user', JSON.stringify(data.user));
+    navigate('/repositories');
+  }
+
+  // Handle OAuth redirect return when browser blocked the popup
+  useEffect(() => {
+    let active = true;
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (!active || !result?.user) return;
+        setLoading(true);
+        await finalizeFirebaseUser(result.user);
+      })
+      .catch((err) => {
+        if (active && err?.message) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function handleProviderLogin(provider) {
     setError('');
     setLoading(true);
     try {
       const result = await signInWithPopup(auth, provider);
-      const idToken = await result.user.getIdToken();
-      localStorage.setItem('idToken', idToken);
-
-      // Establish HttpOnly secure session cookie on server
-      await apiRequest('/api/auth/session', {
-        method: 'POST',
-        silent: true,
-        body: JSON.stringify({ idToken }),
-      }).catch(() => {});
-
-      const data = await apiRequest('/api/auth/me');
-      localStorage.setItem('user', JSON.stringify(data.user));
-      navigate('/repositories');
+      await finalizeFirebaseUser(result.user);
     } catch (err) {
+      if (err?.code === 'auth/popup-blocked' || /popup-blocked/i.test(err?.message || '')) {
+        await signInWithRedirect(auth, provider);
+        return;
+      }
       setError(err.message);
     } finally {
       setLoading(false);
