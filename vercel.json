@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/__/auth/(.*)",
+      "destination": "https://my-project-24e20.firebaseapp.com/__/auth/$1"
+    },
+    {
+      "source": "/__/firebase/(.*)",
+      "destination": "https://my-project-24e20.firebaseapp.com/__/firebase/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
