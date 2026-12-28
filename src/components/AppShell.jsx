@@ -21,7 +21,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { apiRequest, clearSession, getStoredUser } from '../lib/api';
+import { apiRequest } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { LoadingState } from './ui';
 import TraceNestLogo from './TraceNestLogo';
 import '../styles/app-shell.css';
@@ -39,7 +40,7 @@ export default function AppShell() {
   const [activeRepoId, setActiveRepoId] = useState(
     repoId || localStorage.getItem('activeRepoId') || ''
   );
-  const user = getStoredUser();
+  const { user, logout } = useAuth();
 
   async function syncWorkspaceState() {
     try {
@@ -137,8 +138,8 @@ export default function AppShell() {
     navigate(`/repos/${nextId}`);
   }
 
-  function handleLogout() {
-    clearSession();
+  async function handleLogout() {
+    await logout();
     navigate('/', { replace: true });
   }
 

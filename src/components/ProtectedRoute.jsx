@@ -1,10 +1,20 @@
 import { Navigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { LoadingState } from './ui';
 
 export default function ProtectedRoute({ children }) {
   const location = useLocation();
-  const token = localStorage.getItem('idToken');
+  const { isAuthenticated, authLoading } = useAuth();
 
-  if (!token) {
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#fcfcfd] p-6">
+        <LoadingState label="Restoring session..." />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
 

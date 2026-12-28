@@ -13,14 +13,16 @@ import {
   Mail,
   X,
 } from 'lucide-react';
-import { getRedirectResult, signInWithPopup, signInWithRedirect } from 'firebase/auth';
+import { signInWithPopup, signInWithRedirect } from 'firebase/auth';
 import { auth, githubProvider, googleProvider } from '../lib/firebase';
 import { apiRequest } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { toast } from '../lib/toast';
 import TraceNestLogo from '../components/TraceNestLogo';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { isAuthenticated, authLoading, setSession, completeFirebaseAuth } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -162,9 +164,11 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
 
-      localStorage.setItem('idToken', data.idToken);
-      localStorage.setItem('refreshToken', data.refreshToken);
-      localStorage.setItem('user', JSON.stringify(data.user));
+      setSession({
+        idToken: data.idToken,
+        refreshToken: data.refreshToken,
+        user: data.user,
+      });
 
       navigate('/repositories');
     } catch (err) {
@@ -174,50 +178,23 @@ export default function LoginPage() {
     }
   }
 
-  async function finalizeFirebaseUser(user) {
-    const idToken = await user.getIdToken();
-    localStorage.setItem('idToken', idToken);
-
-    // Establish HttpOnly secure session cookie on server
-    await apiRequest('/api/auth/session', {
-      method: 'POST',
-      silent: true,
-      body: JSON.stringify({ idToken }),
-    }).catch(() => {});
-
-    const data = await apiRequest('/api/auth/me');
-    localStorage.setItem('user', JSON.stringify(data.user));
-    navigate('/repositories');
-  }
-
-  // Handle OAuth redirect return when browser blocked the popup
+  // Redirect automatically once AuthContext restores session (popup, redirect, or existing login)
   useEffect(() => {
-    let active = true;
-    getRedirectResult(auth)
-      .then(async (result) => {
-        if (!active || !result?.user) return;
-        setLoading(true);
-        await finalizeFirebaseUser(result.user);
-      })
-      .catch((err) => {
-        if (active && err?.message) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (!authLoading && isAuthenticated) {
+      navigate('/repositories', { replace: true });
+    }
+  }, [authLoading, isAuthenticated, navigate]);
 
   async function handleProviderLogin(provider) {
     setError('');
     setLoading(true);
     try {
       const result = await signInWithPopup(auth, provider);
-      await finalizeFirebaseUser(result.user);
+      await completeFirebaseAuth(result.user);
+      navigate('/repositories', { replace: true });
     } catch (err) {
       if (err?.code === 'auth/popup-blocked' || /popup-blocked/i.test(err?.message || '')) {
+        sessionStorage.setItem('tn_oauth_pending', '1');
         await signInWithRedirect(auth, provider);
         return;
       }
