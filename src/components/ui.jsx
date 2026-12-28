@@ -1,4 +1,4 @@
-import { AlertCircle, Inbox } from 'lucide-react';
+import { AlertCircle, Inbox, Loader2 } from 'lucide-react';
 
 const RISK_STYLES = {
   low: 'bg-emerald-50 text-emerald-700 border-emerald-200',

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   AlertCircle,
   ArrowDownLeft,
@@ -105,6 +106,7 @@ export default function DependencyGraphPage() {
   const [showUnresolved, setShowUnresolved] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [hideIsolated, setHideIsolated] = useState(true);
   const [nodeLimit, setNodeLimit] = useState(60);
   const [view, setView] = useState(null);
@@ -204,7 +206,7 @@ export default function DependencyGraphPage() {
   }, [graph.edges]);
 
   const layout = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     let nodes = enrichedNodes.filter((n) => {
       if (hideIsolated && !connectedIds.has(n.id) && !q) return false;
       if (categoryFilter !== 'all' && n.filterGroup !== categoryFilter) return false;
@@ -290,7 +292,7 @@ export default function DependencyGraphPage() {
     const height = Math.max(580, PAD_Y + maxRows * ROW_GAP + 64);
 
     return { nodes: positionedNodes, edges: visibleEdges, coords, colHeaders, width, height };
-  }, [enrichedNodes, graph.edges, hideIsolated, categoryFilter, search, nodeLimit, connectedIds, degreeMap]);
+  }, [enrichedNodes, graph.edges, hideIsolated, categoryFilter, debouncedSearch, nodeLimit, connectedIds, degreeMap]);
 
   // Automatically fit graph whenever repository or layout dimensions change
   useEffect(() => {

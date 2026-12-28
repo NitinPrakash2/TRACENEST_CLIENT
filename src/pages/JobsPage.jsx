@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Play, RefreshCw } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, invalidateApiCache } from '../lib/api';
 import {
   EmptyState,
   ErrorBanner,
@@ -22,11 +22,15 @@ export default function JobsPage() {
     if (!silent) setLoading(true);
     setError('');
     try {
-      const list = await apiRequest(`/api/repositories/${repoId}/jobs`);
+      const list = await apiRequest(`/api/repositories/${repoId}/jobs`, {
+        skipCache: true,
+        silent: silent,
+      });
       const items = Array.isArray(list) ? list : [];
       const prevActive = jobs.some((j) => j.status === 'queued' || j.status === 'running');
       const nowActive = items.some((j) => j.status === 'queued' || j.status === 'running');
       if (prevActive && !nowActive) {
+        invalidateApiCache(`/api/repositories/${repoId}`);
         window.dispatchEvent(new Event('tracenest:state-changed'));
       }
       setJobs(items);

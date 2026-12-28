@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { ChevronDown, ChevronRight, FileCode2, Folder, Layers, Search, Sparkles } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { EmptyState, ErrorBanner, LoadingState, PageHeader } from '../components/ui';
@@ -62,6 +63,7 @@ export default function CodebasePage() {
   const [repoMeta, setRepoMeta] = useState(null);
   const [symbols, setSymbols] = useState([]);
   const [symbolQuery, setSymbolQuery] = useState('');
+  const debouncedSymbolQuery = useDebouncedValue(symbolQuery.trim(), 250);
   const [selectedFile, setSelectedFile] = useState(null);
   const [tab, setTab] = useState('explorer');
   const [loading, setLoading] = useState(true);
@@ -102,11 +104,30 @@ export default function CodebasePage() {
     }
   }
 
+  // Live debounced symbol search against backend
+  useEffect(() => {
+    if (tab !== 'symbols') return;
+    let active = true;
+    const qs = debouncedSymbolQuery
+      ? `?search=${encodeURIComponent(debouncedSymbolQuery)}`
+      : '';
+    apiRequest(`/api/repositories/${repoId}/codebase/symbols${qs}`)
+      .then((res) => {
+        if (active) setSymbols(Array.isArray(res) ? res : []);
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [repoId, tab, debouncedSymbolQuery]);
+
   async function handleSymbolSearch(e) {
     e.preventDefault();
     try {
       const res = await apiRequest(
-        `/api/repositories/${repoId}/codebase/symbols?search=${encodeURIComponent(symbolQuery)}`
+        `/api/repositories/${repoId}/codebase/symbols?search=${encodeURIComponent(symbolQuery.trim())}`
       );
       setSymbols(Array.isArray(res) ? res : []);
     } catch (err) {

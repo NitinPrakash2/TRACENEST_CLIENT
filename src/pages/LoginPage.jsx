@@ -182,6 +182,13 @@ export default function LoginPage() {
       const idToken = await result.user.getIdToken();
       localStorage.setItem('idToken', idToken);
 
+      // Establish HttpOnly secure session cookie on server
+      await apiRequest('/api/auth/session', {
+        method: 'POST',
+        silent: true,
+        body: JSON.stringify({ idToken }),
+      }).catch(() => {});
+
       const data = await apiRequest('/api/auth/me');
       localStorage.setItem('user', JSON.stringify(data.user));
       navigate('/repositories');

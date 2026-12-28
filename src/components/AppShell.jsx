@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
@@ -22,9 +22,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { apiRequest, clearSession, getStoredUser } from '../lib/api';
-import FloatingAiChat from './FloatingAiChat';
+import { LoadingState } from './ui';
 import TraceNestLogo from './TraceNestLogo';
 import '../styles/app-shell.css';
+
+const FloatingAiChat = lazy(() => import('./FloatingAiChat'));
 
 export default function AppShell() {
   const { repoId } = useParams();
@@ -374,16 +376,20 @@ export default function AppShell() {
 
         <main className="shell-content">
           <div key={location.pathname} className="ios-page-enter">
-            <Outlet context={{ activeRepoId, currentRepo, repos, ghStatus }} />
+            <Suspense fallback={<LoadingState />}>
+              <Outlet context={{ activeRepoId, currentRepo, repos, ghStatus }} />
+            </Suspense>
           </div>
         </main>
       </div>
 
-      {/* Global Floating AI Chat Widget */}
-      <FloatingAiChat
-        repoId={activeRepoId}
-        repoName={currentRepo?.full_name || ''}
-      />
+      {/* Global Floating AI Chat Widget (lazy-loaded) */}
+      <Suspense fallback={null}>
+        <FloatingAiChat
+          repoId={activeRepoId}
+          repoName={currentRepo?.full_name || ''}
+        />
+      </Suspense>
     </div>
   );
 }

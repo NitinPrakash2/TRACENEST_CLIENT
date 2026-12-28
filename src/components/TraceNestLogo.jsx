@@ -1,15 +1,15 @@
 /**
- * TraceNest generated brand mark (cropped transparent rounded PNG — zero white border).
+ * TraceNest brand mark (transparent PNG — zero white border).
  */
 export default function TraceNestLogo({ size = 32, className = '' }) {
   return (
     <img
-      src="/favicon.png"
+      src="/tracenest-mark.png?v=3"
       alt="TraceNest"
       width={size}
       height={size}
       style={{ width: size, height: size }}
-      className={`shrink-0 select-none ${className}`}
+      className={`shrink-0 select-none object-contain ${className}`}
       draggable={false}
     />
   );

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -72,6 +73,7 @@ export default function PullRequestsPage() {
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all'); // all | open | merged | closed
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [sortBy, setSortBy] = useState('newest'); // newest | oldest | number | risk
   const [analyzingPr, setAnalyzingPr] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -169,7 +171,7 @@ export default function PullRequestsPage() {
   }, [prs]);
 
   const filteredPrs = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     const list = prs.filter((pr) => {
       const st = pr.status || (pr.isMerged ? 'merged' : pr.state);
       if (statusFilter !== 'all' && st !== statusFilter) return false;
@@ -191,7 +193,7 @@ export default function PullRequestsPage() {
       if (sortBy === 'risk') return (RISK_ORDER[b.latestRiskLevel] || 0) - (RISK_ORDER[a.latestRiskLevel] || 0);
       return new Date(b.updatedAt) - new Date(a.updatedAt);
     });
-  }, [prs, statusFilter, search, sortBy]);
+  }, [prs, statusFilter, debouncedSearch, sortBy]);
 
   if (loading) return <LoadingState label="Loading pull requests..." />;
 

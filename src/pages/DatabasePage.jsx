@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   ArrowRight,
   Database,
@@ -51,6 +52,7 @@ export default function DatabasePage() {
   const [dataFlow, setDataFlow] = useState([]);
   const [tab, setTab] = useState('er');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [selectedId, setSelectedId] = useState(null);
   const [hoveredId, setHoveredId] = useState(null);
   const [positions, setPositions] = useState({});
@@ -241,10 +243,10 @@ export default function DatabasePage() {
   }
 
   const filteredModels = diagram.nodes.filter((m) =>
-    !search.trim()
+    !debouncedSearch.trim()
       ? true
-      : m.name.toLowerCase().includes(search.toLowerCase()) ||
-        (m.tableName || '').toLowerCase().includes(search.toLowerCase())
+      : m.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+        (m.tableName || '').toLowerCase().includes(debouncedSearch.toLowerCase())
   );
 
   const selectedModel = selectedId ? nodeById.get(selectedId) : null;

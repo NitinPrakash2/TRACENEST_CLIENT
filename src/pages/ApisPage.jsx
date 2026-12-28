@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import {
   AlertTriangle,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   Lock,
   Play,
   Search,
   Unlock,
 } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, apiRequestWithMeta } from '../lib/api';
 import {
   EmptyState,
   ErrorBanner,
@@ -32,6 +35,18 @@ export default function ApisPage() {
   const [methodMenuOpen, setMethodMenuOpen] = useState(false);
   const methodMenuRef = useRef(null);
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim(), 250);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [pageMeta, setPageMeta] = useState({
+    total: 0,
+    page: 1,
+    limit: 25,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+  const [pageLoading, setPageLoading] = useState(false);
   const [tab, setTab] = useState('endpoints');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -49,19 +64,24 @@ export default function ApisPage() {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState(null);
 
+  // Reset to page 1 when debounced search query changes
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
+
+  // Initial repo metadata (conflicts, frontend links, OpenAPI docs)
   useEffect(() => {
     setLoading(true);
     setError('');
     setSelected(null);
     setTestResult(null);
+    setPage(1);
     Promise.all([
-      apiRequest(`/api/repositories/${repoId}/apis`),
       apiRequest(`/api/repositories/${repoId}/apis/conflicts`),
       apiRequest(`/api/repositories/${repoId}/apis/frontend-links`),
       apiRequest(`/api/repositories/${repoId}/apis/docs`),
     ])
-      .then(([eps, conf, fe, docs]) => {
-        setEndpoints(Array.isArray(eps) ? eps : []);
+      .then(([conf, fe, docs]) => {
         setConflicts(Array.isArray(conf) ? conf : []);
         setFeLinks(Array.isArray(fe) ? fe : []);
         setOpenApiDocs(docs);
@@ -69,6 +89,45 @@ export default function ApisPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [repoId]);
+
+  // Server-side paginated endpoints fetch (only fetches current page!)
+  useEffect(() => {
+    let active = true;
+    setPageLoading(true);
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(pageSize),
+    });
+    if (methodFilter) params.set('method', methodFilter);
+    if (debouncedSearch) params.set('search', debouncedSearch);
+
+    apiRequestWithMeta(`/api/repositories/${repoId}/apis?${params.toString()}`)
+      .then(({ data, meta }) => {
+        if (!active) return;
+        const rows = Array.isArray(data) ? data : [];
+        setEndpoints(rows);
+        setPageMeta(
+          meta || {
+            total: rows.length,
+            page,
+            limit: pageSize,
+            totalPages: 1,
+            hasNextPage: false,
+            hasPrevPage: false,
+          }
+        );
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setPageLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [repoId, page, pageSize, methodFilter, debouncedSearch]);
 
   useEffect(() => {
     function handleOutside(e) {
@@ -220,18 +279,9 @@ export default function ApisPage() {
     }
   }
 
-  const filtered = endpoints.filter((ep) => {
-    if (methodFilter && ep.method !== methodFilter) return false;
-    if (
-      search &&
-      !ep.path.toLowerCase().includes(search.toLowerCase()) &&
-      !(ep.handler_name || '').toLowerCase().includes(search.toLowerCase()) &&
-      !(ep.filePath || '').toLowerCase().includes(search.toLowerCase())
-    ) {
-      return false;
-    }
-    return true;
-  });
+  const filtered = endpoints;
+  const startIdx = pageMeta.total === 0 ? 0 : (pageMeta.page - 1) * pageMeta.limit + 1;
+  const endIdx = Math.min(pageMeta.total, pageMeta.page * pageMeta.limit);
 
   if (loading) return <LoadingState label="Discovering API endpoints..." />;
 
@@ -239,7 +289,7 @@ export default function ApisPage() {
     <div className="space-y-6">
       <PageHeader
         title="API Intelligence"
-        subtitle={`${endpoints.length} endpoints • ${conflicts.length} conflicts • ${feLinks.length} frontend links (live from Supabase)`}
+        subtitle={`${pageMeta.total} endpoints • ${conflicts.length} conflicts • ${feLinks.length} frontend links (paginated live)`}
         actions={
           <div className="flex rounded-xl border border-neutral-200 bg-neutral-50 p-1">
             {[
@@ -305,6 +355,7 @@ export default function ApisPage() {
                     type="button"
                     onClick={() => {
                       setMethodFilter('');
+                      setPage(1);
                       setMethodMenuOpen(false);
                     }}
                     className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition ${
@@ -326,6 +377,7 @@ export default function ApisPage() {
                       type="button"
                       onClick={() => {
                         setMethodFilter(m);
+                        setPage(1);
                         setMethodMenuOpen(false);
                       }}
                       className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-xs transition ${
@@ -356,10 +408,13 @@ export default function ApisPage() {
               {/* Fixed Scrollable Endpoints Box */}
               <div className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white lg:h-full">
                 <div className="flex shrink-0 items-center justify-between border-b border-neutral-100 bg-neutral-50/70 px-4 py-2 text-[11px] font-semibold text-neutral-500">
-                  <span>Showing {filtered.length} of {endpoints.length} endpoints</span>
-                  <span className="text-[10px] text-neutral-400">Scroll inside list</span>
+                  <span className="flex items-center gap-2">
+                    Showing {startIdx}–{endIdx} of {pageMeta.total} endpoints
+                    {pageLoading && <Loader2 size={12} className="animate-spin text-violet-600" />}
+                  </span>
+                  <span className="text-[10px] text-neutral-400">Page {pageMeta.page} / {pageMeta.totalPages}</span>
                 </div>
-                <div className="flex-1 overflow-auto">
+                <div className={`flex-1 overflow-auto transition-opacity ${pageLoading ? 'opacity-60' : 'opacity-100'}`}>
                   <table className="w-full text-left text-xs">
                     <thead className="sticky top-0 z-10 border-b border-neutral-100 bg-neutral-50 text-[10px] uppercase tracking-wider text-neutral-500">
                       <tr>
@@ -409,6 +464,53 @@ export default function ApisPage() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Server-Side Pagination Footer */}
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-neutral-100 bg-neutral-50/70 px-4 py-2.5 text-[11px]">
+                  <div className="flex items-center gap-2 text-neutral-500">
+                    <span>Rows per page:</span>
+                    <div className="flex items-center gap-1">
+                      {[15, 25, 50].map((size) => (
+                        <button
+                          key={size}
+                          type="button"
+                          onClick={() => {
+                            setPageSize(size);
+                            setPage(1);
+                          }}
+                          className={`cursor-pointer rounded-md px-2 py-0.5 font-semibold transition ${
+                            pageSize === size
+                              ? 'bg-[#5145A8] text-white'
+                              : 'bg-white text-neutral-600 ring-1 ring-neutral-200 hover:bg-neutral-100'
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!pageMeta.hasPrevPage || pageLoading}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 font-semibold text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <ChevronLeft size={13} /> Prev
+                    </button>
+                    <span className="min-w-[82px] text-center font-semibold text-neutral-700">
+                      Page {pageMeta.page} of {pageMeta.totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!pageMeta.hasNextPage || pageLoading}
+                      onClick={() => setPage((p) => p + 1)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 py-1 font-semibold text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      Next <ChevronRight size={13} />
+                    </button>
+                  </div>
                 </div>
               </div>
 
