@@ -198,10 +198,31 @@ export default function LoginPage() {
         await signInWithRedirect(auth, provider);
         return;
       }
+      if (err?.code === 'auth/popup-closed-by-user') {
+        setError('');
+        return;
+      }
+      if (err?.code === 'auth/account-exists-with-different-credential') {
+        setError('This email is already registered with another sign-in method (Google or Email/Password).');
+        return;
+      }
       setError(err.message);
     } finally {
       setLoading(false);
     }
+  }
+
+  // Never show an idle login form while redirecting back from OAuth
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#fcfcfd] px-4">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-neutral-200/80 bg-white px-8 py-7 shadow-sm">
+          <Loader2 size={24} className="animate-spin text-[#5145A8]" />
+          <p className="text-sm font-semibold text-neutral-800">Signing you in...</p>
+          <p className="text-xs text-neutral-500">Opening your TraceNest workspace</p>
+        </div>
+      </div>
+    );
   }
 
   return (

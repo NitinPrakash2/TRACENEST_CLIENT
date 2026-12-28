@@ -39,33 +39,46 @@ export function AuthProvider({ children }) {
     await signOut(auth).catch(() => {});
   }, []);
 
-  const completeFirebaseAuth = useCallback(
-    async (firebaseUser) => {
-      if (!firebaseUser) return null;
-      const idToken = await firebaseUser.getIdToken();
-      localStorage.setItem('idToken', idToken);
-      setToken(idToken);
+  const completeFirebaseAuth = useCallback(async (firebaseUser) => {
+    if (!firebaseUser) return null;
+    const idToken = await firebaseUser.getIdToken();
+    const fallbackUser = {
+      firebase_uid: firebaseUser.uid,
+      email: firebaseUser.email || null,
+      display_name:
+        firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Developer',
+      photo_url: firebaseUser.photoURL || null,
+      role: 'developer',
+    };
 
-      // Establish HttpOnly secure session cookie on server
-      await apiRequest('/api/auth/session', {
-        method: 'POST',
-        silent: true,
-        body: JSON.stringify({ idToken }),
-      }).catch(() => {});
+    // Instant state hydration so the user navigates to /repositories immediately (< 50ms)
+    localStorage.setItem('idToken', idToken);
+    setToken(idToken);
+    setUser((prev) => {
+      const next = prev && prev.email === fallbackUser.email ? prev : fallbackUser;
+      localStorage.setItem('user', JSON.stringify(next));
+      return next;
+    });
+    sessionStorage.removeItem('tn_oauth_pending');
 
-      const data = await apiRequest('/api/auth/me', { skipCache: true });
-      const syncedUser = data?.user || null;
-      if (syncedUser) {
-        const enriched = { ...syncedUser, role: data?.role || syncedUser.role || 'developer' };
-        localStorage.setItem('user', JSON.stringify(enriched));
-        setUser(enriched);
-        sessionStorage.removeItem('tn_oauth_pending');
-        return enriched;
-      }
-      return null;
-    },
-    []
-  );
+    // Sync HttpOnly secure session cookie + full Supabase user/role in the background (non-blocking)
+    apiRequest('/api/auth/session', {
+      method: 'POST',
+      silent: true,
+      body: JSON.stringify({ idToken }),
+    })
+      .then(() => apiRequest('/api/auth/me', { skipCache: true, silent: true }))
+      .then((data) => {
+        if (data?.user) {
+          const enriched = { ...data.user, role: data?.role || data.user.role || 'developer' };
+          localStorage.setItem('user', JSON.stringify(enriched));
+          setUser(enriched);
+        }
+      })
+      .catch(() => {});
+
+    return fallbackUser;
+  }, []);
 
   const refreshUser = useCallback(async () => {
     if (!localStorage.getItem('idToken')) return null;
