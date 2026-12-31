@@ -189,11 +189,21 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
+      // If a browser extension/popup-blocker disabled window.open, use same-tab redirect directly
+      if (typeof window.open !== 'function') {
+        sessionStorage.setItem('tn_oauth_pending', '1');
+        await signInWithRedirect(auth, provider);
+        return;
+      }
       const result = await signInWithPopup(auth, provider);
       await completeFirebaseAuth(result.user);
       navigate('/repositories', { replace: true });
     } catch (err) {
-      if (err?.code === 'auth/popup-blocked' || /popup-blocked/i.test(err?.message || '')) {
+      const msg = err?.message || '';
+      if (
+        err?.code === 'auth/popup-blocked' ||
+        /popup-blocked|window\.open is not a function/i.test(msg)
+      ) {
         sessionStorage.setItem('tn_oauth_pending', '1');
         await signInWithRedirect(auth, provider);
         return;
@@ -206,7 +216,7 @@ export default function LoginPage() {
         setError('This email is already registered with another sign-in method (Google or Email/Password).');
         return;
       }
-      setError(err.message);
+      setError(msg);
     } finally {
       setLoading(false);
     }
