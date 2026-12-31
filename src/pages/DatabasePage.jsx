@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Database,
   KeyRound,
+  LayoutGrid,
   Link2,
   Maximize2,
   Minimize2,
@@ -46,6 +47,82 @@ function cardHeight(model) {
   return HEADER_H + rows * ROW_H + 14;
 }
 
+function computeSmartDbLayout(nodes = [], edges = []) {
+  if (!nodes.length) return {};
+
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+  const byName = new Map();
+  for (const n of nodes) {
+    byName.set(n.name.toLowerCase(), n.id);
+    if (n.tableName) byName.set(n.tableName.toLowerCase(), n.id);
+  }
+
+  // Build undirected adjacency + degree count so related tables sit next to each other
+  const adj = new Map(nodes.map((n) => [n.id, new Set()]));
+  for (const e of edges) {
+    const tgt = e.target || byName.get((e.targetName || '').toLowerCase()) || null;
+    if (!tgt || !nodeById.has(e.source) || !nodeById.has(tgt) || e.source === tgt) continue;
+    adj.get(e.source).add(tgt);
+    adj.get(tgt).add(e.source);
+  }
+
+  const ordered = [];
+  const visited = new Set();
+  const byDegree = [...nodes].sort((a, b) => (adj.get(b.id)?.size || 0) - (adj.get(a.id)?.size || 0));
+
+  // BFS clustering starting from highest-degree hub tables (drastically reduces cross-edges!)
+  for (const seed of byDegree) {
+    if (visited.has(seed.id)) continue;
+    if ((adj.get(seed.id)?.size || 0) === 0) continue;
+    const queue = [seed.id];
+    visited.add(seed.id);
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      ordered.push(nodeById.get(curr));
+      const neighbors = [...(adj.get(curr) || [])]
+        .filter((nid) => !visited.has(nid))
+        .sort((a, b) => (adj.get(b)?.size || 0) - (adj.get(a)?.size || 0));
+      for (const nid of neighbors) {
+        visited.add(nid);
+        queue.push(nid);
+      }
+    }
+  }
+
+  // Place isolated tables neatly in the bottom rows
+  const isolated = byDegree.filter((n) => !visited.has(n.id));
+  const finalOrder = [...ordered, ...isolated];
+
+  // Adaptive columns & generous breathing room for large schemas (15-40+ tables)
+  const count = finalOrder.length;
+  const cols =
+    count >= 25 ? 5 : count >= 12 ? 4 : Math.max(2, Math.min(3, Math.ceil(Math.sqrt(count))));
+  const colGap = CARD_W + (count >= 12 ? 195 : 155);
+  const rowGap = count >= 12 ? 124 : 100;
+  const padX = 84;
+  const padY = 84;
+
+  const rowHeights = [];
+  finalOrder.forEach((m, idx) => {
+    const r = Math.floor(idx / cols);
+    rowHeights[r] = Math.max(rowHeights[r] || 0, cardHeight(m));
+  });
+
+  const rowY = [padY];
+  for (let r = 1; r < rowHeights.length; r++) {
+    rowY[r] = rowY[r - 1] + rowHeights[r - 1] + rowGap;
+  }
+
+  const nextPos = {};
+  finalOrder.forEach((m, idx) => {
+    const c = idx % cols;
+    const r = Math.floor(idx / cols);
+    nextPos[m.id] = { x: padX + c * colGap, y: rowY[r] };
+  });
+
+  return nextPos;
+}
+
 export default function DatabasePage() {
   const { repoId } = useParams();
   const [diagram, setDiagram] = useState({ nodes: [], edges: [] });
@@ -79,26 +156,9 @@ export default function DatabasePage() {
         setDiagram(d);
         setDataFlow(flow?.flows || []);
 
-        // Compute spacious grid layout for tables (more columns for large schemas)
-        const cols =
-          d.nodes.length >= 13 ? 4 : Math.max(2, Math.min(3, Math.ceil(Math.sqrt(d.nodes.length))));
-        const nextPos = {};
-        const colGap = CARD_W + 150;
-        const rowHeights = [];
-        d.nodes.forEach((m, idx) => {
-          const r = Math.floor(idx / cols);
-          rowHeights[r] = Math.max(rowHeights[r] || 0, cardHeight(m));
-        });
-        const rowY = [76];
-        for (let r = 1; r < rowHeights.length; r++) {
-          rowY[r] = rowY[r - 1] + rowHeights[r - 1] + 96;
-        }
-        d.nodes.forEach((m, idx) => {
-          const c = idx % cols;
-          const r = Math.floor(idx / cols);
-          nextPos[m.id] = { x: 76 + c * colGap, y: rowY[r] };
-        });
+        const nextPos = computeSmartDbLayout(d.nodes, d.edges);
         setPositions(nextPos);
+        setView(null);
         if (d.nodes.length > 0) setSelectedId(d.nodes[0].id);
       })
       .catch((err) => setError(err.message))
@@ -242,6 +302,12 @@ export default function DatabasePage() {
     setView({ x: 0, y: 0, w: canvasBounds.width, h: canvasBounds.height });
   }
 
+  function handleAutoArrange() {
+    const arranged = computeSmartDbLayout(diagram.nodes, diagram.edges);
+    setPositions(arranged);
+    setView(null);
+  }
+
   const filteredModels = diagram.nodes.filter((m) =>
     !debouncedSearch.trim()
       ? true
@@ -328,6 +394,16 @@ export default function DatabasePage() {
           >
             {/* Floating Controls */}
             <div className="absolute right-3.5 top-3.5 z-10 flex items-center gap-1 rounded-xl border border-white/10 bg-[#0f172a]/90 p-1 shadow-lg backdrop-blur-md">
+              <button
+                type="button"
+                onClick={handleAutoArrange}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1.5 text-[10.5px] font-semibold text-violet-300 hover:bg-white/10 hover:text-white"
+                title="Auto-arrange tables by relationships"
+              >
+                <LayoutGrid size={13} />
+                <span className="hidden sm:inline">Auto-Arrange</span>
+              </button>
+              <span className="mx-0.5 h-4 w-px bg-white/10" />
               <button
                 type="button"
                 onClick={() => zoomAround(0.8)}
