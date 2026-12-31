@@ -11,8 +11,9 @@ import {
   Loader2,
   Trash2,
 } from 'lucide-react';
-import { apiRequest } from '../lib/api';
+import { apiRequest, invalidateApiCache } from '../lib/api';
 import { confirmDialog } from '../lib/dialog';
+import { toast } from '../lib/toast';
 import { LoadingState } from '../components/ui';
 import TechBadge from '../components/TechBadge';
 import '../styles/dashboard.css';
@@ -24,16 +25,17 @@ export default function DashboardPage() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeProgress, setAnalyzeProgress] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
-  async function loadDashboard() {
+  async function loadDashboard(forceFresh = false) {
     setError('');
-    setLoading(true);
+    if (!forceFresh) setLoading(true);
     try {
       let activeRepoId = repoId;
       if (!activeRepoId) {
-        const repos = await apiRequest('/api/repositories');
+        const repos = await apiRequest('/api/repositories', forceFresh ? { skipCache: true } : undefined);
         if (!repos || repos.length === 0) {
           setError('No repository connected yet. Import a repo first.');
           setLoading(false);
@@ -42,9 +44,10 @@ export default function DashboardPage() {
         activeRepoId = repos[0].id;
       }
 
+      const opts = forceFresh ? { skipCache: true } : undefined;
       const [dashData, historyData] = await Promise.all([
-        apiRequest(`/api/repositories/${activeRepoId}/dashboard`),
-        apiRequest(`/api/repositories/${activeRepoId}/dashboard/history`),
+        apiRequest(`/api/repositories/${activeRepoId}/dashboard`, opts),
+        apiRequest(`/api/repositories/${activeRepoId}/dashboard/history`, opts),
       ]);
       setDashboard(dashData);
       setHistory(historyData || []);
@@ -59,15 +62,56 @@ export default function DashboardPage() {
     loadDashboard();
   }, [repoId]);
 
+  // Also refresh dashboard automatically when any other page finishes re-analysis
+  useEffect(() => {
+    const onStateChanged = () => loadDashboard(true);
+    window.addEventListener('tracenest:state-changed', onStateChanged);
+    return () => window.removeEventListener('tracenest:state-changed', onStateChanged);
+  }, [repoId]);
+
   async function handleReAnalyze() {
+    const targetRepoId = dashboard?.repository?.id;
+    if (!targetRepoId) return;
     setAnalyzing(true);
+    setAnalyzeProgress(5);
+    setError('');
     try {
-      await apiRequest(`/api/repositories/${dashboard.repository.id}/analyze`, { method: 'POST' });
-      await loadDashboard();
+      const job = await apiRequest(`/api/repositories/${targetRepoId}/analyze`, { method: 'POST' });
+      const jobId = job?.id;
+
+      // Poll live job progress until completed/failed so EVERY page updates dynamically right after push!
+      let finalStatus = job?.status || 'queued';
+      if (jobId) {
+        for (let i = 0; i < 60; i++) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const polled = await apiRequest(`/api/repositories/${targetRepoId}/jobs/${jobId}`, {
+            skipCache: true,
+            silent: true,
+          });
+          setAnalyzeProgress(polled?.progress || 10);
+          finalStatus = polled?.status || finalStatus;
+          if (finalStatus === 'completed' || finalStatus === 'failed') {
+            if (finalStatus === 'failed') {
+              throw new Error(polled?.error_message || 'Re-analysis job failed.');
+            }
+            break;
+          }
+        }
+      }
+
+      // Clear ALL cached GET responses so Codebase, Graph, APIs, DB Map & Dashboard reflect latest pushed code!
+      invalidateApiCache();
+      window.dispatchEvent(new Event('tracenest:state-changed'));
+      await loadDashboard(true);
+      if (finalStatus === 'completed') {
+        toast.success('Repository re-analyzed! Latest code is now live across all pages.');
+      }
     } catch (err) {
       setError(err.message);
+      toast.error(err.message);
     } finally {
       setAnalyzing(false);
+      setAnalyzeProgress(0);
     }
   }
 
@@ -168,7 +212,7 @@ export default function DashboardPage() {
                   analyzing ? 'animate-spin' : 'group-hover:rotate-180'
                 }`}
               />
-              {analyzing ? 'Queuing...' : 'Re-analyze Repo'}
+              {analyzing ? `Analyzing... ${analyzeProgress}%` : 'Re-analyze Repo'}
             </button>
             <button
               type="button"
