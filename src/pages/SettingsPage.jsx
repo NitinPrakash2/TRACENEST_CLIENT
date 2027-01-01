@@ -39,11 +39,11 @@ export default function SettingsPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showGitHubInfo]);
 
-  async function loadProfile() {
+  async function loadProfile(forceFresh = false) {
     setError('');
-    setLoading(true);
+    if (forceFresh || !profile) setLoading(true);
     try {
-      const data = await apiRequest('/api/auth/me', { cache: 'no-store' });
+      const data = await apiRequest('/api/auth/me', forceFresh ? { cache: 'no-store' } : {});
       setProfile(data);
       setDisplayName(data.user?.display_name || '');
       localStorage.setItem('user', JSON.stringify(data.user));
@@ -55,12 +55,13 @@ export default function SettingsPage() {
   }
 
   useEffect(() => {
-    if (searchParams.get('github') === 'connected') {
+    const justConnected = searchParams.get('github') === 'connected';
+    if (justConnected) {
       const ghUser = searchParams.get('user');
       setMessage(`GitHub account ${ghUser ? `@${ghUser} ` : ''}connected successfully!`);
       setSearchParams({}, { replace: true });
     }
-    loadProfile();
+    loadProfile(justConnected);
   }, []);
 
   async function handleSaveProfile(e) {
@@ -106,7 +107,7 @@ export default function SettingsPage() {
       setPat('');
       setMessage('GitHub Personal Access Token verified & encrypted.');
       window.dispatchEvent(new Event('tracenest:state-changed'));
-      await loadProfile();
+      await loadProfile(true);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -125,7 +126,7 @@ export default function SettingsPage() {
       );
       setMessage('GitHub disconnected.');
       window.dispatchEvent(new Event('tracenest:state-changed'));
-      await loadProfile();
+      await loadProfile(true);
     } catch (err) {
       setError(err.message);
     } finally {

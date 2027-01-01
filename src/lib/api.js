@@ -3,10 +3,32 @@ import { auth } from './firebase';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-// Fast in-memory GET cache (2 min) + in-flight request deduplication for instant page switches
+// Fast in-memory GET cache (2 min fresh + 5 min stale-while-revalidate) + in-flight deduplication
 const GET_CACHE_TTL_MS = 120 * 1000;
+const GET_CACHE_STALE_MS = 300 * 1000;
+const MAX_CACHE_ENTRIES = 100;
 const getCache = new Map();
 const inFlightGets = new Map();
+let cacheEpoch = 0;
+
+function setCacheEntry(key, payload) {
+  if (getCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = getCache.keys().next().value;
+    if (oldestKey !== undefined) getCache.delete(oldestKey);
+  }
+  const now = Date.now();
+  getCache.set(key, {
+    payload,
+    expiresAt: now + GET_CACHE_TTL_MS,
+    staleUntil: now + GET_CACHE_STALE_MS,
+  });
+}
+
+const NON_INVALIDATING_POSTS = [
+  '/api/auth/session',
+  '/api/auth/refresh',
+  '/api/assistant/ask',
+];
 
 export function invalidateApiCache(prefix = '') {
   if (!prefix) {
@@ -16,6 +38,16 @@ export function invalidateApiCache(prefix = '') {
   for (const key of getCache.keys()) {
     if (key.includes(prefix)) getCache.delete(key);
   }
+}
+
+export function getCachedData(endpoint) {
+  const token = localStorage.getItem('idToken');
+  const cacheKey = `${token?.slice(-12) || 'anon'}:${endpoint}`;
+  const cached = getCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.payload?.data ?? null;
+  }
+  return null;
 }
 
 let refreshPromise = null;
@@ -81,16 +113,27 @@ export async function apiRequestWithMeta(endpoint, options = {}, _retried = fals
   const bypassCache = options.cache === 'no-store' || options.skipCache === true;
   const token = localStorage.getItem('idToken');
   const cacheKey = `${token?.slice(-12) || 'anon'}:${endpoint}`;
+  const reqEpoch = cacheEpoch;
 
-  // Any mutation clears cached GETs so UI always stays live & accurate
-  if (!isGet) {
+  // Only clear cached GETs on real data mutations so background auth/chat calls never slow down tab switches
+  if (!isGet && !NON_INVALIDATING_POSTS.some((p) => endpoint.startsWith(p))) {
     getCache.clear();
   }
 
-  // Serve instant cached GET response if fresh
+  // Serve instant cached GET response (fresh OR stale-while-revalidate)
   if (isGet && !bypassCache) {
     const cached = getCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
+    const now = Date.now();
+    if (cached && cached.expiresAt > now) {
+      return cached.payload;
+    }
+    if (cached && cached.staleUntil > now) {
+      // Return stale data instantly and quietly revalidate in the background
+      if (!inFlightGets.has(cacheKey)) {
+        const bg = apiRequestWithMeta(endpoint, { ...options, skipCache: true, silent: true }).catch(() => {});
+        inFlightGets.set(cacheKey, bg);
+        bg.finally(() => inFlightGets.delete(cacheKey));
+      }
       return cached.payload;
     }
     // Deduplicate identical simultaneous GET requests
@@ -166,11 +209,8 @@ export async function apiRequestWithMeta(endpoint, options = {}, _retried = fals
     }
 
     const payload = { data: json.data, meta: json.meta || null };
-    if (isGet) {
-      getCache.set(cacheKey, {
-        payload,
-        expiresAt: Date.now() + GET_CACHE_TTL_MS,
-      });
+    if (isGet && reqEpoch === cacheEpoch) {
+      setCacheEntry(cacheKey, payload);
     }
 
     return payload;
@@ -185,11 +225,15 @@ export async function apiRequestWithMeta(endpoint, options = {}, _retried = fals
 }
 
 export function clearSession() {
+  cacheEpoch += 1;
   getCache.clear();
   inFlightGets.clear();
+  // Expire browser-session cookie immediately across all tabs
+  document.cookie = 'tn_browser_session=; path=/; SameSite=Lax; max-age=0';
   fetch(`${BASE_URL}/api/auth/logout`, {
     method: 'POST',
     credentials: 'include',
+    keepalive: true,
   }).catch(() => {});
   localStorage.removeItem('idToken');
   localStorage.removeItem('refreshToken');

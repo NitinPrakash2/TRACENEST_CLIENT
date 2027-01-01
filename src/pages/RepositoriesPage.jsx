@@ -25,23 +25,26 @@ export default function RepositoriesPage() {
   const [error, setError] = useState('');
   const [showPicker, setShowPicker] = useState(false);
 
-  async function loadAll() {
+  async function loadAll(forceFresh = false) {
     setError('');
     setLoading(true);
+    const reqOpts = forceFresh ? { cache: 'no-store' } : {};
     try {
       const [repoList, ghStatus] = await Promise.all([
-        apiRequest('/api/repositories'),
-        apiRequest('/api/github/status').catch(() => ({ connected: false })),
+        apiRequest('/api/repositories', reqOpts),
+        apiRequest('/api/github/status', reqOpts).catch(() => ({ connected: false })),
       ]);
       setRepos(Array.isArray(repoList) ? repoList : []);
       setGhConnected(Boolean(ghStatus?.connected));
+      setLoading(false);
+      // Fetch remote GitHub repos in background so the page renders immediately
       if (ghStatus?.connected) {
-        const remote = await apiRequest('/api/github/repos?perPage=30').catch(() => []);
-        setGhRepos(Array.isArray(remote) ? remote : []);
+        apiRequest('/api/github/repos?perPage=30', reqOpts)
+          .then((remote) => setGhRepos(Array.isArray(remote) ? remote : []))
+          .catch(() => {});
       }
     } catch (err) {
       setError(err.message);
-    } finally {
       setLoading(false);
     }
   }
@@ -111,7 +114,7 @@ export default function RepositoriesPage() {
             )}
             <button
               type="button"
-              onClick={loadAll}
+              onClick={() => loadAll(true)}
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50"
             >
               <RefreshCw size={14} /> Refresh
@@ -120,7 +123,7 @@ export default function RepositoriesPage() {
         }
       />
 
-      <ErrorBanner message={error} onRetry={loadAll} />
+      <ErrorBanner message={error} onRetry={() => loadAll(true)} />
 
       {/* Import Form */}
       <form

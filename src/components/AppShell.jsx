@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate, useParams } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Activity,
   Bug,
@@ -56,10 +56,12 @@ function prefetchRouteChunk(path = '') {
 
 export default function AppShell() {
   const { repoId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const lastFocusSyncRef = useRef(0);
   const [repos, setRepos] = useState([]);
   const [ghStatus, setGhStatus] = useState({ connected: null, username: null });
   const [activeRepoId, setActiveRepoId] = useState(
@@ -109,11 +111,12 @@ export default function AppShell() {
     }
   }
 
-  async function syncWorkspaceState() {
+  async function syncWorkspaceState(forceFresh = false) {
     try {
+      const reqOpts = forceFresh ? { cache: 'no-store' } : {};
       const [list, gh] = await Promise.all([
-        apiRequest('/api/repositories', { cache: 'no-store' }),
-        apiRequest('/api/github/status', { cache: 'no-store' }).catch(() => ({
+        apiRequest('/api/repositories', reqOpts),
+        apiRequest('/api/github/status', reqOpts).catch(() => ({
           connected: false,
           account: null,
         })),
@@ -138,18 +141,26 @@ export default function AppShell() {
   }
 
   useEffect(() => {
-    syncWorkspaceState();
+    syncWorkspaceState(false);
   }, [repoId]);
 
   useEffect(() => {
     function handleExternalSync() {
-      syncWorkspaceState();
+      syncWorkspaceState(true);
+    }
+    function handleWindowFocus() {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      // Throttle background focus re-sync to once per 60s so tab-switching stays instant
+      if (now - lastFocusSyncRef.current < 60_000) return;
+      lastFocusSyncRef.current = now;
+      syncWorkspaceState(false);
     }
     window.addEventListener('tracenest:state-changed', handleExternalSync);
-    window.addEventListener('focus', handleExternalSync);
+    window.addEventListener('focus', handleWindowFocus);
     return () => {
       window.removeEventListener('tracenest:state-changed', handleExternalSync);
-      window.removeEventListener('focus', handleExternalSync);
+      window.removeEventListener('focus', handleWindowFocus);
     };
   }, [repoId]);
 

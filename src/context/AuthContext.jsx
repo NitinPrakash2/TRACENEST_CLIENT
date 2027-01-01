@@ -8,7 +8,25 @@ import { auth } from '../lib/firebase';
 import { apiRequest, clearSession, getStoredUser } from '../lib/api';
 
 const AuthContext = createContext(null);
+const BROWSER_SESSION_COOKIE = 'tn_browser_session';
 const BROWSER_SESSION_KEY = 'tn_browser_session_active';
+
+function hasBrowserSessionCookie() {
+  return document.cookie
+    .split(';')
+    .some((part) => part.trim().startsWith(`${BROWSER_SESSION_COOKIE}=1`));
+}
+
+function setBrowserSessionMarker() {
+  // Session cookie (no max-age/expires): shared across ALL tabs, auto-deleted when Chrome closes
+  document.cookie = `${BROWSER_SESSION_COOKIE}=1; path=/; SameSite=Lax`;
+  sessionStorage.setItem(BROWSER_SESSION_KEY, '1');
+}
+
+function clearBrowserSessionMarker() {
+  document.cookie = `${BROWSER_SESSION_COOKIE}=; path=/; SameSite=Lax; max-age=0`;
+  sessionStorage.removeItem(BROWSER_SESSION_KEY);
+}
 
 export function isValidJwtToken(token) {
   if (!token || typeof token !== 'string') return false;
@@ -24,11 +42,13 @@ export function isValidJwtToken(token) {
 }
 
 function readInitialAuthState() {
-  // Closing Chrome wipes sessionStorage — so missing marker means fresh browser launch -> auto logout!
-  const hasActiveBrowserSession = sessionStorage.getItem(BROWSER_SESSION_KEY) === '1';
+  // Shared across tabs via session cookie; closing Chrome wipes both cookie & sessionStorage -> auto logout!
+  const hasActiveBrowserSession =
+    hasBrowserSessionCookie() || sessionStorage.getItem(BROWSER_SESSION_KEY) === '1';
   const storedToken = localStorage.getItem('idToken') || '';
 
   if (!hasActiveBrowserSession || !isValidJwtToken(storedToken)) {
+    clearBrowserSessionMarker();
     localStorage.removeItem('idToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
@@ -48,7 +68,7 @@ export function AuthProvider({ children }) {
   });
 
   const setSession = useCallback(({ idToken, refreshToken, user: nextUser }) => {
-    sessionStorage.setItem(BROWSER_SESSION_KEY, '1');
+    setBrowserSessionMarker();
     if (idToken && isValidJwtToken(idToken)) {
       localStorage.setItem('idToken', idToken);
       setToken(idToken);
@@ -60,12 +80,15 @@ export function AuthProvider({ children }) {
       localStorage.setItem('user', JSON.stringify(nextUser));
       setUser(nextUser);
     }
+    // Warm repositories cache immediately so /repositories renders instantaneously after login
+    apiRequest('/api/repositories', { silent: true }).catch(() => {});
   }, []);
 
   const logout = useCallback(async () => {
     sessionStorage.removeItem('tn_oauth_pending');
-    sessionStorage.removeItem(BROWSER_SESSION_KEY);
+    clearBrowserSessionMarker();
     clearSession();
+    // Instant local state clear so UI switches immediately with zero lag
     setToken('');
     setUser(null);
     await signOut(auth).catch(() => {});
@@ -83,8 +106,8 @@ export function AuthProvider({ children }) {
       role: 'developer',
     };
 
-    // Mark active browser session (cleared automatically when Chrome is closed)
-    sessionStorage.setItem(BROWSER_SESSION_KEY, '1');
+    // Mark active browser session (shared across tabs, cleared automatically when Chrome is closed)
+    setBrowserSessionMarker();
     sessionStorage.removeItem('tn_oauth_pending');
 
     // Instant state hydration so the user navigates to /repositories immediately (< 50ms)
@@ -96,7 +119,8 @@ export function AuthProvider({ children }) {
       return next;
     });
 
-    // Sync HttpOnly session cookie + full Supabase user/role in background (non-blocking)
+    // Warm repositories cache immediately in parallel with cookie sync (non-blocking)
+    apiRequest('/api/repositories', { silent: true }).catch(() => {});
     apiRequest('/api/auth/session', {
       method: 'POST',
       silent: true,
@@ -171,7 +195,7 @@ export function AuthProvider({ children }) {
         sessionStorage.removeItem('tn_oauth_pending');
         setAuthLoading(false);
       }
-    }, 6000);
+    }, 2500);
 
     return () => {
       active = false;
@@ -179,6 +203,18 @@ export function AuthProvider({ children }) {
       clearTimeout(fallbackTimer);
     };
   }, [completeFirebaseAuth]);
+
+  // Re-sync auth immediately on bfcache restore (e.g. pressing Back after logout)
+  useEffect(() => {
+    function handlePageShow(e) {
+      if (!e.persisted) return;
+      const next = readInitialAuthState();
+      setToken(next.token);
+      setUser(next.user);
+    }
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
 
   // Cross-tab auth sync (logging out in one tab logs out all tabs)
   useEffect(() => {

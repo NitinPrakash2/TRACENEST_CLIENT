@@ -38,7 +38,7 @@ button {
 }
 
 .ios-page-enter {
-  animation: iosPageEnter 340ms var(--ios-ease) both;
+  animation: iosPageEnter 160ms var(--ios-ease) both;
 }
 
 /* Global iOS spring popover (dropdowns, menus, floating cards) */
