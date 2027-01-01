@@ -178,6 +178,15 @@ export default function LoginPage() {
     }
   }
 
+  // Silently preload RepositoriesPage chunk while user is on /login so post-login redirect is instant
+  useEffect(() => {
+    const id = setTimeout(() => {
+      import('./RepositoriesPage').catch(() => {});
+      import('./DashboardPage').catch(() => {});
+    }, 150);
+    return () => clearTimeout(id);
+  }, []);
+
   // Redirect automatically once AuthContext restores session (popup, redirect, or existing login)
   useEffect(() => {
     if (!authLoading && isAuthenticated) {
@@ -196,8 +205,11 @@ export default function LoginPage() {
         return;
       }
       const result = await signInWithPopup(auth, provider);
-      await completeFirebaseAuth(result.user);
-      navigate('/repositories', { replace: true });
+      // Fire cookie/profile sync in parallel and navigate instantly with zero extra wait
+      completeFirebaseAuth(result.user)
+        .then(() => navigate('/repositories', { replace: true }))
+        .catch(() => navigate('/repositories', { replace: true }));
+      return;
     } catch (err) {
       const msg = err?.message || '';
       if (
@@ -222,14 +234,16 @@ export default function LoginPage() {
     }
   }
 
-  // Never show an idle login form while redirecting back from OAuth
-  if (authLoading) {
+  // Never show an idle login form while redirecting back from OAuth OR transitioning to workspace
+  if (authLoading || isAuthenticated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#fcfcfd] px-4">
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-neutral-200/80 bg-white px-8 py-7 shadow-sm">
           <Loader2 size={24} className="animate-spin text-[#5145A8]" />
-          <p className="text-sm font-semibold text-neutral-800">Signing you in...</p>
-          <p className="text-xs text-neutral-500">Opening your TraceNest workspace</p>
+          <p className="text-sm font-semibold text-neutral-800">
+            {isAuthenticated ? 'Opening workspace...' : 'Signing you in...'}
+          </p>
+          <p className="text-xs text-neutral-500">Taking you to your TraceNest dashboard</p>
         </div>
       </div>
     );

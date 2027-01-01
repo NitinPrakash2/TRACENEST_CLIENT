@@ -159,7 +159,6 @@ export function AuthProvider({ children }) {
   // Root-level OAuth redirect + Firebase session listener (survives route changes)
   useEffect(() => {
     let active = true;
-    const oauthPending = sessionStorage.getItem('tn_oauth_pending') === '1';
 
     getRedirectResult(auth)
       .then(async (result) => {
@@ -172,7 +171,10 @@ export function AuthProvider({ children }) {
         sessionStorage.removeItem('tn_oauth_pending');
       })
       .finally(() => {
-        if (active && !oauthPending) setAuthLoading(false);
+        if (active) {
+          sessionStorage.removeItem('tn_oauth_pending');
+          setAuthLoading(false);
+        }
       });
 
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
@@ -182,11 +184,12 @@ export function AuthProvider({ children }) {
           await completeFirebaseAuth(fbUser);
         } catch {
           // ignore transient sync error
+        } finally {
+          if (active) {
+            sessionStorage.removeItem('tn_oauth_pending');
+            setAuthLoading(false);
+          }
         }
-      }
-      if (active && oauthPending) {
-        sessionStorage.removeItem('tn_oauth_pending');
-        setAuthLoading(false);
       }
     });
 
