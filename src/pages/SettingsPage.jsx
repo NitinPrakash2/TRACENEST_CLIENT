@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, ExternalLink, Github, KeyRound, Loader2, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  ExternalLink,
+  Github,
+  KeyRound,
+  Loader2,
+  ShieldCheck,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
 import { apiRequest, clearSession } from '../lib/api';
 import { confirmDialog } from '../lib/dialog';
 import { ErrorBanner, LoadingState, PageHeader } from '../components/ui';
@@ -254,6 +263,103 @@ export default function SettingsPage() {
               </button>
             </div>
           </form>
+        </div>
+      </div>
+
+      {/* Why Connect GitHub? Comparison Card */}
+      <div className="rounded-2xl border border-neutral-200/80 bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-4">
+          <div>
+            <h2 className="text-sm font-bold text-neutral-900">
+              What changes when you connect GitHub?
+            </h2>
+            <p className="mt-0.5 text-xs text-neutral-500">
+              Compare connected access vs. anonymous public mode.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+            <ShieldCheck size={13} /> Read-only &bull; AES-256-GCM encrypted
+          </span>
+        </div>
+
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
+          {/* With GitHub Connected */}
+          <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+            <p className="mb-3 text-xs font-bold text-emerald-900">
+              With GitHub Connected
+            </p>
+            <ul className="space-y-2.5 text-xs text-neutral-700">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-neutral-900">5,000 API requests/hour</strong> — fast, reliable analysis &amp; re-analysis even on large repositories.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-neutral-900">Private repositories</strong> — import and analyze your private projects securely.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-neutral-900">Browse GitHub picker</strong> — view and select all your repos from one dropdown list.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-neutral-900">Live sync &amp; PR intelligence</strong> — fresh commit checks, full PR diffs, and reliable reviews.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-neutral-900">Safe by design</strong> — TraceNest never pushes code, edits files, or modifies your repos.
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          {/* Without GitHub Connected */}
+          <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4">
+            <p className="mb-3 text-xs font-bold text-amber-900">
+              Without GitHub Connected (Public Mode)
+            </p>
+            <ul className="space-y-2.5 text-xs text-neutral-700">
+              <li className="flex items-start gap-2">
+                <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                <span>
+                  <strong className="text-neutral-900">Public repos still work</strong> — you can paste a public GitHub URL and analyze it.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                <span>
+                  <strong className="text-neutral-900">60 requests/hour limit</strong> — shared server limit; large repos or frequent re-runs can hit <code className="rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-900">403</code> errors.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                <span>
+                  <strong className="text-neutral-900">No private repositories</strong> — private repos cannot be accessed or imported.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                <span>
+                  <strong className="text-neutral-900">No Browse GitHub list</strong> — you have to enter repository URLs manually.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                <span>
+                  <strong className="text-neutral-900">Cached fallback</strong> — PR analysis and live updates may show cached/offline data.
+                </span>
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
 
