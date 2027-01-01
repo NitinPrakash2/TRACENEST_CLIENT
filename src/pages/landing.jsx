@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import TraceNestLogo from '../components/TraceNestLogo';
 import LegalModal from '../components/LegalModal';
 import '../styles/landing.css';
@@ -77,7 +78,7 @@ const CAPABILITIES = [
   },
 ];
 
-function InteractivePreview({ stats }) {
+function InteractivePreview({ stats, isAuthenticated }) {
   const [activeTab, setActiveTab] = useState('overview');
   const [scrolled, setScrolled] = useState(false);
 
@@ -211,7 +212,10 @@ function InteractivePreview({ stats }) {
                   Co-located routes and unused imports in the same file never inflate your risk score.
                   Existing valid JWT sessions are classified separately from new-login failures.
                 </p>
-                <Link to="/register" className="mt-4 inline-flex items-center gap-1 font-semibold text-violet-700 hover:underline">
+                <Link
+                  to={isAuthenticated ? '/repositories' : '/register'}
+                  className="mt-4 inline-flex items-center gap-1 font-semibold text-violet-700 hover:underline"
+                >
                   Run on your repo <ArrowUpRight size={13} />
                 </Link>
               </div>
@@ -271,6 +275,7 @@ function InteractivePreview({ stats }) {
 }
 
 export default function Landing() {
+  const { isAuthenticated, user } = useAuth();
   const [stats, setStats] = useState(null);
   const [headerSolid, setHeaderSolid] = useState(false);
   const [legalModal, setLegalModal] = useState({ open: false, tab: 'terms' });
@@ -280,6 +285,20 @@ export default function Landing() {
       .then(setStats)
       .catch(() => setStats(null));
   }, []);
+
+  // Preload likely next route chunk so clicking "Log in" or "Get in" is instantaneous
+  useEffect(() => {
+    const id = setTimeout(() => {
+      if (isAuthenticated) {
+        import('./RepositoriesPage').catch(() => {});
+        import('./DashboardPage').catch(() => {});
+      } else {
+        import('./LoginPage').catch(() => {});
+        import('./RegisterPage').catch(() => {});
+      }
+    }, 200);
+    return () => clearTimeout(id);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     const onScroll = () => setHeaderSolid(window.scrollY > 18);
@@ -313,20 +332,43 @@ export default function Landing() {
             <a href="#architecture" className="transition hover:text-neutral-950">Architecture</a>
           </div>
 
-          {/* Far Right Corner: Log in & Get started */}
+          {/* Far Right Corner: Dynamic Auth CTA */}
           <div className="flex shrink-0 items-center gap-2.5">
-            <Link
-              to="/login"
-              className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-neutral-700 transition hover:bg-neutral-950/[0.04] hover:text-neutral-950"
-            >
-              Log in
-            </Link>
-            <Link
-              to="/register"
-              className="tn-btn-iris inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition"
-            >
-              Get started <ArrowRight size={14} />
-            </Link>
+            {isAuthenticated ? (
+              <>
+                {user?.display_name || user?.email ? (
+                  <span className="hidden items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-600 sm:inline-flex">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-violet-100 text-[11px] font-bold text-[#5145A8]">
+                      {(user.display_name || user.email).charAt(0).toUpperCase()}
+                    </span>
+                    <span className="max-w-[120px] truncate">
+                      {user.display_name || user.email}
+                    </span>
+                  </span>
+                ) : null}
+                <Link
+                  to="/repositories"
+                  className="tn-btn-iris inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold transition"
+                >
+                  Get in <ArrowRight size={14} />
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="rounded-lg px-3 py-1.5 text-[13px] font-semibold text-neutral-700 transition hover:bg-neutral-950/[0.04] hover:text-neutral-950"
+                >
+                  Log in
+                </Link>
+                <Link
+                  to="/register"
+                  className="tn-btn-iris inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition"
+                >
+                  Get started <ArrowRight size={14} />
+                </Link>
+              </>
+            )}
           </div>
         </nav>
       </header>
@@ -362,10 +404,11 @@ export default function Landing() {
 
           <div className="mt-8 flex flex-col items-center justify-center gap-2.5 sm:flex-row">
             <Link
-              to="/register"
+              to={isAuthenticated ? '/repositories' : '/register'}
               className="tn-btn-iris inline-flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3 text-[13px] font-semibold transition sm:w-auto"
             >
-              Start free with GitHub <ArrowRight size={15} />
+              {isAuthenticated ? 'Get in to Workspace' : 'Start free with GitHub'}{' '}
+              <ArrowRight size={15} />
             </Link>
             <a
               href="#capabilities"
@@ -377,7 +420,7 @@ export default function Landing() {
         </div>
 
         <div className="relative mx-auto mt-14 max-w-6xl">
-          <InteractivePreview stats={stats} />
+          <InteractivePreview stats={stats} isAuthenticated={isAuthenticated} />
         </div>
       </section>
 
@@ -483,10 +526,10 @@ export default function Landing() {
             </p>
           </div>
           <Link
-            to="/register"
+            to={isAuthenticated ? '/repositories' : '/register'}
             className="tn-btn-copper inline-flex shrink-0 items-center gap-2 rounded-xl px-6 py-3 text-[13px] font-bold transition"
           >
-            Get started free <ArrowRight size={15} />
+            {isAuthenticated ? 'Get in' : 'Get started free'} <ArrowRight size={15} />
           </Link>
         </div>
       </section>
@@ -541,11 +584,23 @@ export default function Landing() {
             </div>
 
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Account</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                {isAuthenticated ? 'Workspace' : 'Account'}
+              </p>
               <ul className="mt-3 space-y-2 text-xs font-medium text-neutral-600">
-                <li><Link to="/login" className="transition hover:text-neutral-950">Log in</Link></li>
-                <li><Link to="/register" className="transition hover:text-neutral-950">Get started</Link></li>
-                <li><Link to="/forgot-password" className="transition hover:text-neutral-950">Reset password</Link></li>
+                {isAuthenticated ? (
+                  <>
+                    <li><Link to="/repositories" className="transition hover:text-neutral-950">Repositories</Link></li>
+                    <li><Link to="/dashboard" className="transition hover:text-neutral-950">Dashboard</Link></li>
+                    <li><Link to="/settings" className="transition hover:text-neutral-950">Settings</Link></li>
+                  </>
+                ) : (
+                  <>
+                    <li><Link to="/login" className="transition hover:text-neutral-950">Log in</Link></li>
+                    <li><Link to="/register" className="transition hover:text-neutral-950">Get started</Link></li>
+                    <li><Link to="/forgot-password" className="transition hover:text-neutral-950">Reset password</Link></li>
+                  </>
+                )}
               </ul>
             </div>
           </div>
