@@ -8,17 +8,48 @@ import { auth } from '../lib/firebase';
 import { apiRequest, clearSession, getStoredUser } from '../lib/api';
 
 const AuthContext = createContext(null);
+const BROWSER_SESSION_KEY = 'tn_browser_session_active';
+
+export function isValidJwtToken(token) {
+  if (!token || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    if (payload?.exp && payload.exp * 1000 <= Date.now()) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readInitialAuthState() {
+  // Closing Chrome wipes sessionStorage — so missing marker means fresh browser launch -> auto logout!
+  const hasActiveBrowserSession = sessionStorage.getItem(BROWSER_SESSION_KEY) === '1';
+  const storedToken = localStorage.getItem('idToken') || '';
+
+  if (!hasActiveBrowserSession || !isValidJwtToken(storedToken)) {
+    localStorage.removeItem('idToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    localStorage.removeItem('activeRepoId');
+    return { token: '', user: null };
+  }
+
+  return { token: storedToken, user: getStoredUser() };
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => getStoredUser());
-  const [token, setToken] = useState(() => localStorage.getItem('idToken') || '');
+  const [initial] = useState(() => readInitialAuthState());
+  const [user, setUser] = useState(initial.user);
+  const [token, setToken] = useState(initial.token);
   const [authLoading, setAuthLoading] = useState(() => {
-    // Show brief hydration gate only when returning from an OAuth redirect
     return sessionStorage.getItem('tn_oauth_pending') === '1';
   });
 
   const setSession = useCallback(({ idToken, refreshToken, user: nextUser }) => {
-    if (idToken) {
+    sessionStorage.setItem(BROWSER_SESSION_KEY, '1');
+    if (idToken && isValidJwtToken(idToken)) {
       localStorage.setItem('idToken', idToken);
       setToken(idToken);
     }
@@ -33,6 +64,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     sessionStorage.removeItem('tn_oauth_pending');
+    sessionStorage.removeItem(BROWSER_SESSION_KEY);
     clearSession();
     setToken('');
     setUser(null);
@@ -51,6 +83,10 @@ export function AuthProvider({ children }) {
       role: 'developer',
     };
 
+    // Mark active browser session (cleared automatically when Chrome is closed)
+    sessionStorage.setItem(BROWSER_SESSION_KEY, '1');
+    sessionStorage.removeItem('tn_oauth_pending');
+
     // Instant state hydration so the user navigates to /repositories immediately (< 50ms)
     localStorage.setItem('idToken', idToken);
     setToken(idToken);
@@ -59,9 +95,8 @@ export function AuthProvider({ children }) {
       localStorage.setItem('user', JSON.stringify(next));
       return next;
     });
-    sessionStorage.removeItem('tn_oauth_pending');
 
-    // Sync HttpOnly secure session cookie + full Supabase user/role in the background (non-blocking)
+    // Sync HttpOnly session cookie + full Supabase user/role in background (non-blocking)
     apiRequest('/api/auth/session', {
       method: 'POST',
       silent: true,
@@ -81,7 +116,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    if (!localStorage.getItem('idToken')) return null;
+    const current = localStorage.getItem('idToken');
+    if (!current || !isValidJwtToken(current)) return null;
     try {
       const data = await apiRequest('/api/auth/me', { skipCache: true, silent: true });
       if (data?.user) {
@@ -96,7 +132,7 @@ export function AuthProvider({ children }) {
     return null;
   }, []);
 
-  // Root-level OAuth redirect + Firebase IndexedDB session listener (survives route changes!)
+  // Root-level OAuth redirect + Firebase session listener (survives route changes)
   useEffect(() => {
     let active = true;
     const oauthPending = sessionStorage.getItem('tn_oauth_pending') === '1';
@@ -117,7 +153,7 @@ export function AuthProvider({ children }) {
 
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
       if (!active) return;
-      if (fbUser && (sessionStorage.getItem('tn_oauth_pending') === '1' || !localStorage.getItem('idToken'))) {
+      if (fbUser && sessionStorage.getItem('tn_oauth_pending') === '1') {
         try {
           await completeFirebaseAuth(fbUser);
         } catch {
@@ -130,7 +166,6 @@ export function AuthProvider({ children }) {
       }
     });
 
-    // Safety release so loading gate never hangs
     const fallbackTimer = setTimeout(() => {
       if (active) {
         sessionStorage.removeItem('tn_oauth_pending');
@@ -145,12 +180,13 @@ export function AuthProvider({ children }) {
     };
   }, [completeFirebaseAuth]);
 
-  // Cross-tab auth state sync (logging out in one tab logs out all tabs)
+  // Cross-tab auth sync (logging out in one tab logs out all tabs)
   useEffect(() => {
     function handleStorage(e) {
       if (e.key === 'idToken') {
-        setToken(e.newValue || '');
-        if (!e.newValue) setUser(null);
+        const next = e.newValue || '';
+        setToken(isValidJwtToken(next) ? next : '');
+        if (!next) setUser(null);
       }
       if (e.key === 'user') {
         try {
@@ -164,19 +200,21 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
+  const isAuthenticated = isValidJwtToken(token);
+
   const value = useMemo(
     () => ({
       user,
       token,
       role: user?.role || 'developer',
-      isAuthenticated: Boolean(token),
+      isAuthenticated,
       authLoading,
       setSession,
       completeFirebaseAuth,
       refreshUser,
       logout,
     }),
-    [user, token, authLoading, setSession, completeFirebaseAuth, refreshUser, logout]
+    [user, token, isAuthenticated, authLoading, setSession, completeFirebaseAuth, refreshUser, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

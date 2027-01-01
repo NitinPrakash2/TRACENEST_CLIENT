@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, GithubAuthProvider } from 'firebase/auth';
+import {
+  browserSessionPersistence,
+  getAuth,
+  GithubAuthProvider,
+  GoogleAuthProvider,
+  setPersistence,
+} from 'firebase/auth';
 
 // Use same-origin Vercel proxy for /__/auth on production so Chrome/Safari third-party
 // cookie partitioning never drops Google/GitHub popup or redirect login state.
@@ -21,5 +27,8 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
+// Session-only persistence: closing Chrome automatically logs the user out
+setPersistence(auth, browserSessionPersistence).catch(() => {});
+
 export const googleProvider = new GoogleAuthProvider();
 export const githubProvider = new GithubAuthProvider();
