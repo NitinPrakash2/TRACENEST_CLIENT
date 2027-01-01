@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -316,158 +317,160 @@ export default function SettingsPage() {
       </div>
 
       {/* GitHub Connection Info Popup */}
-      {showGitHubInfo && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="github-info-title"
-          onClick={() => setShowGitHubInfo(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/40 p-4 backdrop-blur-[2px]"
-        >
+      {showGitHubInfo &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="github-info-title"
+            onClick={() => setShowGitHubInfo(false)}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-neutral-950/45 p-4 backdrop-blur-[3px]"
           >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-neutral-100 px-5 py-4 sm:px-6">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3
-                    id="github-info-title"
-                    className="flex items-center gap-2 text-sm font-bold text-neutral-900 sm:text-base"
-                  >
-                    <Github size={16} /> What changes when you connect GitHub?
-                  </h3>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                    <ShieldCheck size={12} /> Read-only &bull; AES-256-GCM
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-neutral-500">
-                  Compare connected access vs. anonymous public mode.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowGitHubInfo(false)}
-                aria-label="Close popup"
-                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="overflow-y-auto px-5 py-5 sm:px-6">
-              <div className="grid gap-4 sm:grid-cols-2">
-                {/* With GitHub Connected */}
-                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
-                  <p className="mb-3 text-xs font-bold text-emerald-900">
-                    With GitHub Connected
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-neutral-100 px-5 py-4 sm:px-6">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3
+                      id="github-info-title"
+                      className="flex items-center gap-2 text-sm font-bold text-neutral-900 sm:text-base"
+                    >
+                      <Github size={16} /> What changes when you connect GitHub?
+                    </h3>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                      <ShieldCheck size={12} /> Read-only &bull; AES-256-GCM
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-neutral-500">
+                    Compare connected access vs. anonymous public mode.
                   </p>
-                  <ul className="space-y-2.5 text-xs leading-relaxed text-neutral-700">
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-                      <span>
-                        <strong className="text-neutral-900">5,000 API requests/hour</strong> — fast, reliable analysis &amp; re-analysis even on large repositories.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-                      <span>
-                        <strong className="text-neutral-900">Private repositories</strong> — import and analyze your private projects securely.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-                      <span>
-                        <strong className="text-neutral-900">Browse GitHub picker</strong> — view and select all your repos from one dropdown list.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-                      <span>
-                        <strong className="text-neutral-900">Live sync &amp; PR intelligence</strong> — fresh commit checks, full PR diffs, and reliable reviews.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-                      <span>
-                        <strong className="text-neutral-900">Safe by design</strong> — TraceNest never pushes code, edits files, or modifies your repos.
-                      </span>
-                    </li>
-                  </ul>
                 </div>
-
-                {/* Without GitHub Connected */}
-                <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4">
-                  <p className="mb-3 text-xs font-bold text-amber-900">
-                    Without GitHub Connected (Public Mode)
-                  </p>
-                  <ul className="space-y-2.5 text-xs leading-relaxed text-neutral-700">
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-                      <span>
-                        <strong className="text-neutral-900">Public repos still work</strong> — you can paste a public GitHub URL and analyze it.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
-                      <span>
-                        <strong className="text-neutral-900">60 requests/hour limit</strong> — shared server limit; large repos or frequent re-runs can hit{' '}
-                        <code className="rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-900">
-                          403
-                        </code>{' '}
-                        errors.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
-                      <span>
-                        <strong className="text-neutral-900">No private repositories</strong> — private repos cannot be accessed or imported.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
-                      <span>
-                        <strong className="text-neutral-900">No Browse GitHub list</strong> — you have to enter repository URLs manually.
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
-                      <span>
-                        <strong className="text-neutral-900">Cached fallback</strong> — PR analysis and live updates may show cached/offline data.
-                      </span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-100 bg-neutral-50/70 px-5 py-3.5 sm:px-6">
-              <button
-                type="button"
-                onClick={() => setShowGitHubInfo(false)}
-                className="cursor-pointer rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50"
-              >
-                Got it
-              </button>
-              {!profile?.githubConnected && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowGitHubInfo(false);
-                    handleGitHubOAuth();
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-neutral-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-neutral-800"
+                  onClick={() => setShowGitHubInfo(false)}
+                  aria-label="Close popup"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
                 >
-                  <Github size={13} /> Connect GitHub <ExternalLink size={11} />
+                  <X size={16} />
                 </button>
-              )}
+              </div>
+
+              {/* Body */}
+              <div className="overflow-y-auto px-5 py-5 sm:px-6">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {/* With GitHub Connected */}
+                  <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+                    <p className="mb-3 text-xs font-bold text-emerald-900">
+                      With GitHub Connected
+                    </p>
+                    <ul className="space-y-2.5 text-xs leading-relaxed text-neutral-700">
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                        <span>
+                          <strong className="text-neutral-900">5,000 API requests/hour</strong> — fast, reliable analysis &amp; re-analysis even on large repositories.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                        <span>
+                          <strong className="text-neutral-900">Private repositories</strong> — import and analyze your private projects securely.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                        <span>
+                          <strong className="text-neutral-900">Browse GitHub picker</strong> — view and select all your repos from one dropdown list.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                        <span>
+                          <strong className="text-neutral-900">Live sync &amp; PR intelligence</strong> — fresh commit checks, full PR diffs, and reliable reviews.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                        <span>
+                          <strong className="text-neutral-900">Safe by design</strong> — TraceNest never pushes code, edits files, or modifies your repos.
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  {/* Without GitHub Connected */}
+                  <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-4">
+                    <p className="mb-3 text-xs font-bold text-amber-900">
+                      Without GitHub Connected (Public Mode)
+                    </p>
+                    <ul className="space-y-2.5 text-xs leading-relaxed text-neutral-700">
+                      <li className="flex items-start gap-2">
+                        <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+                        <span>
+                          <strong className="text-neutral-900">Public repos still work</strong> — you can paste a public GitHub URL and analyze it.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                        <span>
+                          <strong className="text-neutral-900">60 requests/hour limit</strong> — shared server limit; large repos or frequent re-runs can hit{' '}
+                          <code className="rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-900">
+                            403
+                          </code>{' '}
+                          errors.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                        <span>
+                          <strong className="text-neutral-900">No private repositories</strong> — private repos cannot be accessed or imported.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                        <span>
+                          <strong className="text-neutral-900">No Browse GitHub list</strong> — you have to enter repository URLs manually.
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2">
+                        <XCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+                        <span>
+                          <strong className="text-neutral-900">Cached fallback</strong> — PR analysis and live updates may show cached/offline data.
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-100 bg-neutral-50/70 px-5 py-3.5 sm:px-6">
+                <button
+                  type="button"
+                  onClick={() => setShowGitHubInfo(false)}
+                  className="cursor-pointer rounded-xl border border-neutral-200 bg-white px-4 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50"
+                >
+                  Got it
+                </button>
+                {!profile?.githubConnected && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowGitHubInfo(false);
+                      handleGitHubOAuth();
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-neutral-950 px-4 py-2 text-xs font-semibold text-white transition hover:bg-neutral-800"
+                  >
+                    <Github size={13} /> Connect GitHub <ExternalLink size={11} />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

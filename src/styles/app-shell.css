@@ -4,7 +4,7 @@
   @apply flex min-h-screen bg-neutral-50/70 font-sans text-neutral-900;
 }
 .shell-sidebar {
-  @apply fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-neutral-200/80 bg-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0;
+  @apply fixed inset-y-0 left-0 z-40 flex h-dvh w-64 shrink-0 flex-col border-r border-neutral-200/80 bg-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0;
 }
 .shell-sidebar-closed {
   @apply -translate-x-full lg:translate-x-0;
@@ -14,6 +14,8 @@
 }
 .shell-backdrop {
   @apply fixed inset-0 z-30 bg-neutral-950/30 backdrop-blur-[1px] lg:hidden;
+  touch-action: none;
+  overscroll-behavior: contain;
 }
 .shell-brand {
   @apply flex h-16 shrink-0 items-center justify-between border-b border-neutral-100 px-5;
@@ -32,6 +34,8 @@
 }
 .shell-nav {
   @apply flex-1 overflow-y-auto px-3 py-4;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .shell-nav-group {
   @apply mb-5;
